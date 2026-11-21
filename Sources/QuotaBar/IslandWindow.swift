@@ -450,7 +450,9 @@ struct IslandView: View {
                     sweeping: !expanded && !bridge.occluded && !Motion.reduced
                         && (store.experience.islandSweepAlways || glowEvent))
             }
-            if lowQuota != .none, !expanded {
+            // The flash is light on the outline too: Glow off means no
+            // coloured outline at all, not a dimmer one.
+            if store.experience.islandGlow, lowQuota != .none, !expanded {
                 LowQuotaFlash(shape: silhouette, color: Palette.alert(lowQuota), animating: !bridge.occluded)
                     .transition(.opacity)
             }

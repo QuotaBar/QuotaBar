@@ -1197,6 +1197,15 @@ enum Snapshot {
                 to: base,
                 name: "panel-\(language == .en ? "en" : "zh")",
                 dark: true)
+            // Compact density: one line a window, so it has to come out
+            // visibly shorter than the regular panel.
+            let compact = makeStore(selected: nil)
+            compact.experience.panelDensity = .compact
+            write(
+                MenuPanelView(store: compact, scrollable: false),
+                to: base,
+                name: "panel-compact-\(language == .en ? "en" : "zh")",
+                dark: true)
         }
         L10n.override = ConfigStore.shared.language
 

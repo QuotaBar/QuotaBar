@@ -35,7 +35,7 @@ struct PresentationPane: View {
                         onSelect: { store.setIslandSlots($0) })
                 }
                 SettingToggle(
-                    L10n.t("Glow", "光晕"), caption: L10n.t("A halo that turns amber or red near the limit, and a light that orbits the outline.", "轮廓外的柔光，接近上限时变琥珀或红色，另有一道光沿轮廓环绕。"),
+                    L10n.t("Glow", "光晕"), caption: L10n.t("A halo that turns amber or red near the limit, a light that orbits the outline, and the outline flashing when a quota is nearly out. Off, the island has no coloured outline at all.", "轮廓外的柔光，接近上限时变琥珀或红色，一道沿轮廓环绕的光，以及额度快用完时轮廓闪烁。关闭后刘海岛不再有任何彩色轮廓。"),
                     isOn: Binding(
                         get: { store.experience.islandGlow },
                         set: { value in store.updateExperience { $0.islandGlow = value } }))

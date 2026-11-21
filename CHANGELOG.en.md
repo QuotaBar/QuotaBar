@@ -3,6 +3,15 @@
 New features, style changes and fixes in the QuotaBar app, newest first by version and day.
 Server moves, the website, and build or release scripts don't change the app itself and aren't recorded here.
 
+## Unreleased
+
+### 2026-11-21
+
+#### Fixed
+
+- With Glow turned off, the notch island's outline still flashed amber or red when a quota was nearly out. Glow off now means no coloured outline at all.
+- The menu panel's Compact density looked almost the same as Regular. Compact now puts each quota window on one line (name, bar, percentage, time to reset) and keeps only the provider's name in the card header, with the plan and account on hover over the name, so many providers fit without scrolling.
+
 ## 0.6.2 · 2026-11-20
 
 ### 2026-11-20

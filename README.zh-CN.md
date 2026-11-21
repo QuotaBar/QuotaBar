@@ -49,9 +49,19 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.2**（2026-11-20） · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.2**（2026-11-20） · 开发中 **2** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
+<summary><b>2026-11-21</b> · 未发布 · 修复 2</summary>
+
+**修复**
+
+- 刘海岛关掉「光晕」后，额度快用完时轮廓仍会闪琥珀色或红色。现在关掉光晕就不再有任何彩色轮廓。
+- 下拉面板的「紧凑」密度和「标准」几乎看不出区别。现在紧凑模式下每个额度窗口压成一行（名称、进度条、百分比、距离重置的时间），卡片头部只留服务商名称，套餐和账号悬停名称时显示，接入多个服务商时不用再滚动。
+
+</details>
+
+<details>
 <summary><b>2026-11-20</b> · 0.6.2 · 修复 1</summary>
 
 **修复**
@@ -69,16 +79,6 @@ Gatekeeper 可以直接打开。
 - `~/.claude/projects` 或 `~/.codex/sessions` 是符号链接（比如放在 dotfiles 或另一块盘上）时，花费、项目和归档全是空的；现在会跟随链接读取。
 - Grok 的周额度在两个周期的数据之间来回跳时，同一次重置会反复弹通知、播动画；现在 Grok 要等旧的重置时间真正过了才算重置，而且每次重置不论哪个服务商都只提醒一次。
 - 用 Builder ID 登录的 Kiro（本地只有令牌、没有 profile）一直显示「未配置」；现在能读到额度。
-
-</details>
-
-<details>
-<summary><b>2026-11-07</b> · 0.6.2 · 新增 2</summary>
-
-**新增**
-
-- Claude 卡片显示订阅附送的 API 额度（例如 Max 每月送的 $200）：剩多少、已用多少、哪天到期（UTC）。额度在 Claude Console 里，QuotaBar 从浏览器里 platform.claude.com 的登录读取，只读、不弹窗；在 Chrome、Edge、Brave、Arc、Firefox 或 Safari 里登录过 platform.claude.com 就能看到。设置 → 服务商 → Claude 新增「API 赠送额度」一行，写明在哪些浏览器找到了登录；需要授权时点「授权钥匙串访问」，macOS 只询问一次。
-- Codex 卡片显示 ChatGPT Pro 附送的 OpenAI API 额度（Pro 500 每月 $500）：每月额度、绑定的 API 组织和本期到期日；还没领取时提示去 platform.openai.com 领取。用 Codex 现有的登录读取，不需要额外设置。想看剩余多少，在设置 → 服务商 → Codex 的「API 额度 Key」里填一个 OpenAI API Key（存在钥匙串里），或者让 QuotaBar 自动使用本机已有的（环境变量 OPENAI_ADMIN_KEY / OPENAI_API_KEY、~/.codex/auth.json、shell 配置文件里的 export）：能读账单的 Key 显示准确余额，组织的 Admin Key（sk-admin-…）按本期 API 花费估算，卡片上标「约」。
 
 </details>
 

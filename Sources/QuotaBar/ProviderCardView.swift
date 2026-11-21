@@ -25,11 +25,12 @@ struct ProviderCardView: View {
     private var compact: Bool { store.experience.panelDensity == .compact }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 9) {
+        VStack(alignment: .leading, spacing: compact ? 5 : 9) {
             header
             content
         }
-        .padding(compact ? 8 : 10)
+        .padding(.horizontal, compact ? 8 : 10)
+        .padding(.vertical, compact ? 6 : 10)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.white.opacity(forExport ? 0.06 : 0.05)))
@@ -41,15 +42,18 @@ struct ProviderCardView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 7) {
-                ProviderGlyph(id: id, size: 16, tint: .white)
+                ProviderGlyph(id: id, size: compact ? 13 : 16, tint: .white)
                 Text(store.displayName(for: id))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: compact ? 12 : 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .layoutPriority(1)
+                    .help(compact ? compactHeaderHelp : "")
                 // One line always: plan and edition where they fit, the
                 // plan alone where they do not.
-                if !planChips.isEmpty {
+                // Compact keeps the header to the name and its controls:
+                // the plan and the account are a hover or a caret away.
+                if !compact, !planChips.isEmpty {
                     ViewThatFits(in: .horizontal) {
                         ForEach(planChips, id: \.self) { plan in
                             Text(plan)
@@ -96,7 +100,7 @@ struct ProviderCardView: View {
                     if refreshing || store.isLoading(id) {
                         ProgressView()
                             .controlSize(.mini)
-                            .frame(width: 22, height: 22)
+                            .frame(width: compact ? 18 : 22, height: compact ? 18 : 22)
                             .onChange(of: store.tick) { _, _ in refreshing = false }
                             .task {
                                 try? await Task.sleep(for: .seconds(4))
@@ -110,7 +114,7 @@ struct ProviderCardView: View {
                     }
                 }
             }
-            if let account = snapshot?.account, !account.isEmpty, !store.isPrivacyMasked {
+            if !compact || forExport, let account = snapshot?.account, !account.isEmpty, !store.isPrivacyMasked {
                 if forExport && store.experience.shareMasksAccount {
                     AccountMosaic()
                 } else if id == .claude, !forExport {
@@ -126,6 +130,13 @@ struct ProviderCardView: View {
                 }
             }
         }
+    }
+
+    /// What compact leaves off the header, on hover over the name.
+    private var compactHeaderHelp: String {
+        var parts = planChips
+        if let account = snapshot?.account, !account.isEmpty, !store.isPrivacyMasked { parts.append(account) }
+        return parts.joined(separator: " · ")
     }
 
     private var planChips: [String] {
@@ -166,7 +177,7 @@ struct ProviderCardView: View {
                 .foregroundStyle(.white.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
         case let .loaded(snapshot), let .stale(snapshot, _):
-            VStack(alignment: .leading, spacing: compact ? 6 : 9) {
+            VStack(alignment: .leading, spacing: compact ? 4 : 9) {
                 if let error = phase?.errorMessage {
                     StaleReadingNote(reason: error, fetchedAt: snapshot.fetchedAt)
                 }

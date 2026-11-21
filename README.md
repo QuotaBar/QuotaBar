@@ -50,9 +50,19 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.2** (2026-11-20) · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.2** (2026-11-20) · **2** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-11-21</b> · Unreleased · 2 fixed</summary>
+
+**Fixed**
+
+- With Glow turned off, the notch island's outline still flashed amber or red when a quota was nearly out. Glow off now means no coloured outline at all.
+- The menu panel's Compact density looked almost the same as Regular. Compact now puts each quota window on one line (name, bar, percentage, time to reset) and keeps only the provider's name in the card header, with the plan and account on hover over the name, so many providers fit without scrolling.
+
+</details>
+
+<details>
 <summary><b>2026-11-20</b> · 0.6.2 · 1 fixed</summary>
 
 **Fixed**
@@ -70,16 +80,6 @@ Latest release **0.6.2** (2026-11-20) · [full changelog](CHANGELOG.en.md)
 - With `~/.claude/projects` or `~/.codex/sessions` as a symlink (kept in dotfiles or on another disk), spend, projects and the archive were empty; the link is now followed.
 - Grok's weekly figures switching back and forth between two periods announced the same reset again and again. A Grok reset now needs the old reset time to have passed, and every reset, for any provider, is announced once.
 - Kiro signed in with a Builder ID (a token, no profile) always showed as not configured; it now reads the quota.
-
-</details>
-
-<details>
-<summary><b>2026-11-07</b> · 0.6.2 · 2 added</summary>
-
-**Added**
-
-- The Claude card shows the API credit your plan includes (Max's $200 a month, say): what is left, what is used and the day it runs out (UTC). The credit lives in the Claude Console, and QuotaBar reads it read-only, without a dialog, from a browser's platform.claude.com sign-in — Chrome, Edge, Brave, Arc, Firefox or Safari. Settings → Providers → Claude has a new “API credit” row saying where a sign-in was found; when one needs it, “Allow keychain access” asks macOS once.
-- The Codex card shows the OpenAI API credit a ChatGPT Pro plan includes ($500 a month on Pro 500): the allowance, the API organization it goes to and the day this period's runs out, or a reminder to claim it at platform.openai.com. Read with Codex's own sign-in, nothing to set up. For what is left, add an OpenAI API key under Settings → Providers → Codex → “API credit key” (kept in the keychain), or let QuotaBar use one already on the Mac (OPENAI_ADMIN_KEY / OPENAI_API_KEY, ~/.codex/auth.json, exports in shell start-up files): a key that reads billing shows the exact balance, an organization Admin key (sk-admin-…) estimates it from this period's API spend, marked “about”.
 
 </details>
 

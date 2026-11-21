@@ -167,9 +167,98 @@ struct QuotaRowView: View {
     private var experience: ExperiencePrefs { store.experience }
 
     var body: some View {
+        let picked = store.pickedHeadlineWindow(for: id, on: place) == window.id
+        Group {
+            if compact { compactLine } else { regularRows }
+        }
+        .modifier(ResetFlash(active: store.justReset(id, window: window.id), color: id.accent))
+        .padding(.horizontal, 6)
+        .padding(.vertical, compact ? 2 : 4)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color.white.opacity(hovered && allowsPick && used != nil ? 0.05 : 0)))
+        .padding(.horizontal, -6)
+        .padding(.vertical, compact ? -2 : -4)
+        .contentShape(Rectangle())
+        .onHover { inside in withAnimation(Motion.hoverFade) { hovered = inside } }
+        .onTapGesture(count: 2) {
+            guard allowsPick, used != nil else { return }
+            withAnimation(Motion.animation(.easeOut(duration: 0.15))) {
+                store.setHeadlineWindow(picked ? nil : window.id, for: id, on: place)
+            }
+        }
+    }
+
+    /// Compact density: the whole window on one line — name, bar, figure,
+    /// time to reset — so many providers fit without scrolling. The pace
+    /// note shrinks to its flame; the full wording stays in the help.
+    private var compactLine: some View {
+        HStack(spacing: 6) {
+            Text(window.menuName)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.85))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(width: 82, alignment: .leading)
+                .help(window.note ?? window.menuName)
+            meter
+            if verdict == .over || verdict == .spent {
+                Image(systemName: "flame.fill")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(Palette.red)
+                    .help(projectionHelp)
+            }
+            compactFigure
+                .frame(width: 34, alignment: .trailing)
+            compactReset
+                .frame(width: 50, alignment: .trailing)
+        }
+    }
+
+    @ViewBuilder
+    private var compactFigure: some View {
+        if let used {
+            let shown = store.meterMode.shownPercent(fromUsed: used)
+            Text(QuotaFormat.percent(shown))
+                .font(.system(size: 10.5, weight: experience.urgencyStyle == .figure ? .semibold : .medium))
+                .monospacedDigit()
+                .foregroundStyle(experience.urgencyStyle == .figure ? figureColor : .white.opacity(0.85))
+                .lineLimit(1)
+                .contentTransition(.numericText(value: shown))
+                .contentShape(Rectangle())
+                .onTapGesture { store.toggleUsedLeft() }
+                .help(store.meterMode == .used
+                    ? L10n.t("\(QuotaFormat.percent(shown)) used", "已用 \(QuotaFormat.percent(shown))")
+                    : L10n.t("\(QuotaFormat.percent(shown)) left", "剩余 \(QuotaFormat.percent(shown))"))
+        } else {
+            Text(window.detail ?? "—")
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.55))
+                .lineLimit(1)
+                .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private var compactReset: some View {
+        if let resetsAt = window.resetsAt {
+            let lapsed = store.displayPhase(for: id)?.staleReading != nil && StaleReading.resetLapsed(resetsAt)
+            Text(store.justReset(id, window: window.id) ? L10n.t("reset", "已重置")
+                : resetsAt > .now ? QuotaFormat.tick(to: resetsAt) : L10n.t("due", "到点"))
+                .font(.system(size: 10))
+                .monospacedDigit()
+                .foregroundStyle(lapsed ? Palette.amber : .white.opacity(0.45))
+                .lineLimit(1)
+                .help(store.resetText(resetsAt))
+        } else {
+            Color.clear.frame(height: 1)
+        }
+    }
+
+    private var regularRows: some View {
         let followed = store.headlineWindow(for: id, on: place)?.id == window.id
         let picked = store.pickedHeadlineWindow(for: id, on: place) == window.id
-        VStack(alignment: .leading, spacing: compact ? 3 : 5) {
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
                 Text(window.displayName)
                     .font(.system(size: 11, weight: .medium))
@@ -205,22 +294,6 @@ struct QuotaRowView: View {
                 figure
                 Spacer(minLength: Design.space2)
                 reset
-            }
-        }
-        .modifier(ResetFlash(active: store.justReset(id, window: window.id), color: id.accent))
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.white.opacity(hovered && allowsPick && used != nil ? 0.05 : 0)))
-        .padding(.horizontal, -6)
-        .padding(.vertical, -4)
-        .contentShape(Rectangle())
-        .onHover { inside in withAnimation(Motion.hoverFade) { hovered = inside } }
-        .onTapGesture(count: 2) {
-            guard allowsPick, used != nil else { return }
-            withAnimation(Motion.animation(.easeOut(duration: 0.15))) {
-                store.setHeadlineWindow(picked ? nil : window.id, for: id, on: place)
             }
         }
     }
