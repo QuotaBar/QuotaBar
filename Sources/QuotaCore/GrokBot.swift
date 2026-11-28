@@ -127,7 +127,12 @@ public enum GrokBot {
         }
         if status.isUnified == true {
             let shared = await XSubscriptionClient.read(cookie: session.cookieHeader, account: session.email, sand: status)
-            if let snapshot = shared.snapshot { return .subscription(snapshot) }
+            if let snapshot = shared.snapshot {
+                if XSubscriptionClient.lostUsage(snapshot, kept: SnapshotCache.shared.snapshot(for: .grok)) {
+                    throw XSubscriptionClient.lostUsageError
+                }
+                return .subscription(snapshot)
+            }
             throw ProviderError.usageUnavailable(L10n.t(
                 "This Grok Bot account has migrated, but its shared subscription could not be read.",
                 "这个 Grok Bot 账号已迁移，但暂未读到共享订阅。"))

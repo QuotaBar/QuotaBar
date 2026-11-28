@@ -468,11 +468,17 @@ public struct GrokProvider: QuotaProvider {
             for cookie in [editor, bot].compactMap({ $0 }) where !cookies.contains(cookie) { cookies.append(cookie) }
             for cookie in cookies {
                 let shared = await XSubscriptionClient.read(cookie: cookie, account: local.email)
+                let kept = SnapshotCache.shared.snapshot(for: .grok)
                 if let snapshot = shared.snapshot, snapshot.xSubscription?.verifiedIdentity == identity {
+                    if XSubscriptionClient.lostUsage(snapshot, kept: kept) { throw XSubscriptionClient.lostUsageError }
                     return snapshot
                 }
-                if shared.migrationUnavailable,
-                   SnapshotCache.shared.snapshot(for: .grok)?.xSubscription?.verifiedIdentity == identity {
+                // The identity bridge alone not answering is the same: the
+                // card showed this subscription a moment ago, and the CLI's
+                // own credits are not what it reads.
+                let unverified = shared.snapshot != nil && shared.snapshot?.xSubscription?.verifiedIdentity == nil
+                if shared.migrationUnavailable || unverified,
+                   kept?.xSubscription?.verifiedIdentity == identity {
                     throw ProviderError.network(L10n.t(
                         "The shared subscription could not be checked this time.",
                         "这次暂时无法确认共享订阅。"))
@@ -520,8 +526,8 @@ public struct GrokProvider: QuotaProvider {
                 "grok CLI 的登录已过期，QuotaBar 找不到 `grok` 来让它续期。运行一次 grok 即可。")
         case .failed?, .coolingDown?:
             return L10n.t(
-                "The grok CLI's sign-in has run out and did not renew when QuotaBar asked; QuotaBar asks again within half an hour. Running grok once renews it too.",
-                "grok CLI 的登录已过期，QuotaBar 让它续期没有成功，半小时内会再试；运行一次 grok 也能续期。")
+                "The grok CLI's sign-in has run out and did not renew when QuotaBar asked; QuotaBar asks again within a few minutes. Running grok once renews it too.",
+                "grok CLI 的登录已过期，QuotaBar 让它续期没有成功，几分钟内会再试；运行一次 grok 也能续期。")
         default:
             return L10n.t(
                 "The grok CLI's sign-in has run out. Running grok once renews it; there is no need to sign in again.",

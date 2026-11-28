@@ -257,4 +257,23 @@ final class XSubscriptionProviderTests: XCTestCase {
         XCTAssertEqual(read.snapshot?.xSubscription?.workspaceID, "team:workspace-one")
         XCTAssertEqual(read.snapshot?.xSubscription?.seatID, "user:user-one")
     }
+
+    /// One answer without the shared usage must not trade the figure the
+    /// card has for an empty bar; a first reading is shown as it is.
+    func testAReadingWithoutUsageDoesNotReplaceOneThatHasIt() {
+        func reading(_ percent: Double?, seat: String? = "user:1") -> UsageSnapshot {
+            UsageSnapshot(
+                planName: "Premium", account: nil,
+                windows: [UsageWindow(title: "Shared weekly usage", usedPercent: percent)],
+                xSubscription: XSubscriptionInfo(tier: "premium", workspaceID: seat.map { _ in "personal:1" }, seatID: seat))
+        }
+        XCTAssertTrue(XSubscriptionClient.lostUsage(reading(nil), kept: reading(9.3)))
+        XCTAssertTrue(XSubscriptionClient.lostUsage(reading(nil, seat: nil), kept: reading(9.3)), "the identity bridge failed too")
+        XCTAssertFalse(XSubscriptionClient.lostUsage(reading(12), kept: reading(9.3)))
+        XCTAssertFalse(XSubscriptionClient.lostUsage(reading(nil), kept: nil), "a first reading")
+        XCTAssertFalse(XSubscriptionClient.lostUsage(reading(nil), kept: reading(nil)))
+        XCTAssertFalse(XSubscriptionClient.lostUsage(reading(nil), kept: reading(9.3, seat: "user:2")), "another subscription")
+        let plain = UsageSnapshot(planName: "SuperGrok", account: nil, windows: [UsageWindow(title: "Credits", usedPercent: 40)])
+        XCTAssertFalse(XSubscriptionClient.lostUsage(reading(nil), kept: plain))
+    }
 }

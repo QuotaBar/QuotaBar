@@ -50,14 +50,20 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.2** (2026-11-20) · **3** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.2** (2026-11-20) · **6** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
-<summary><b>2026-11-28</b> · Unreleased · 1 added</summary>
+<summary><b>2026-11-28</b> · Unreleased · 1 added · 3 fixed</summary>
 
 **Added**
 
 - The X subscription's card can leave out the API balance and keep only the limit's bar: tick Balance under Hide Limits in the card's menu. Low-balance alerts are unaffected.
+
+**Fixed**
+
+- Once a Claude or Grok sign-in had run out and one renewal failed, every refresh for the next half hour showed old figures. A failed renewal is now tried again after 5 minutes, and the refresh button (the panel's or a card's) has it tried again after 1 minute at the soonest.
+- A rate-limited Claude sign-in was asked again at every refresh, which kept the limit up. It is now left alone for 5 minutes, with the last figures kept; and for the first minute after the Mac wakes, automatic refreshes leave Claude alone too. Your own refresh still reads.
+- When the X subscription's shared usage failed to read once, the card's figure was replaced by an empty bar. The last figure read now stays, marked as not updated this time.
 
 </details>
 

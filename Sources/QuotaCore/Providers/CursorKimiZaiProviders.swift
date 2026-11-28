@@ -85,6 +85,9 @@ public struct CursorProvider: QuotaProvider {
                     "This account is on The X Subscription, but its current plan and shared usage could not be read.",
                     "这个账号已迁移到 X Subscription，但暂未读到当前套餐和共享用量。"))
             }
+            if XSubscriptionClient.lostUsage(snapshot, kept: SnapshotCache.shared.snapshot(for: .cursor)) {
+                throw XSubscriptionClient.lostUsageError
+            }
             return snapshot
         }
         if shared.migrationUnavailable {

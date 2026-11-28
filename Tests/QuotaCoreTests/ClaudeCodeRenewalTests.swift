@@ -99,23 +99,68 @@ final class ClaudeCodeRenewalTests: XCTestCase {
         XCTAssertEqual(found.lastPathComponent, "2.1.280")
     }
 
-    func testALaunchIsMadeAtMostEveryHalfHour() async {
+    /// Half an hour after a renewal that took; five minutes after one that
+    /// failed, so a moment offline does not cost half an hour of old figures.
+    func testALaunchWaitsHalfAnHourAfterSuccessAndFiveMinutesAfterFailure() async {
         UserDefaults.standard.removeObject(forKey: ClaudeCodeRenewal.defaultsKey)
         defer { UserDefaults.standard.removeObject(forKey: ClaudeCodeRenewal.defaultsKey) }
+        CLIRenewal.retryOnRequest(now: .distantPast)
         let gate = CLIRenewal.Gate(key: ClaudeCodeRenewal.defaultsKey)
         let now = Date()
         let first = await gate.run(now: now) { .failed("signed out") }
         XCTAssertEqual(first, .failed("signed out"))
         XCTAssertEqual(ClaudeCodeRenewal.lastAttempt?.outcome, "failed(\"signed out\")")
-        let soon = await gate.run(now: now.addingTimeInterval(600)) { .renewed }
+        let soon = await gate.run(now: now.addingTimeInterval(200)) { .renewed }
         XCTAssertEqual(soon, .coolingDown)
-        let later = await gate.run(now: now.addingTimeInterval(1_900)) { .renewed }
+        let later = await gate.run(now: now.addingTimeInterval(400)) { .renewed }
         XCTAssertEqual(later, .renewed)
+        let afterSuccess = await gate.run(now: now.addingTimeInterval(1_000)) { .failed("again") }
+        XCTAssertEqual(afterSuccess, .coolingDown)
+        let muchLater = await gate.run(now: now.addingTimeInterval(400 + 1_900)) { .renewed }
+        XCTAssertEqual(muchLater, .renewed)
+    }
+
+    /// The footer's refresh button: the wait left from an earlier failure is
+    /// cut to a minute, and the attempt it starts waits its own in full.
+    func testTheOwnersRefreshAsksAgainWithoutTheWholeWait() async {
+        UserDefaults.standard.removeObject(forKey: ClaudeCodeRenewal.defaultsKey)
+        defer {
+            UserDefaults.standard.removeObject(forKey: ClaudeCodeRenewal.defaultsKey)
+            CLIRenewal.retryOnRequest(now: .distantPast)
+        }
+        CLIRenewal.retryOnRequest(now: .distantPast)
+        let gate = CLIRenewal.Gate(key: ClaudeCodeRenewal.defaultsKey)
+        let now = Date()
+        _ = await gate.run(now: now) { .failed("offline") }
+        CLIRenewal.retryOnRequest(now: now.addingTimeInterval(30))
+        let atOnce = await gate.run(now: now.addingTimeInterval(30)) { .renewed }
+        XCTAssertEqual(atOnce, .coolingDown, "not at every press")
+        let asked = await gate.run(now: now.addingTimeInterval(90)) { .failed("still offline") }
+        XCTAssertEqual(asked, .failed("still offline"))
+        let next = await gate.run(now: now.addingTimeInterval(200)) { .renewed }
+        XCTAssertEqual(next, .coolingDown, "its own five minutes")
     }
 
     func testARunOutSignInSaysRunningClaudeCodeIsEnough() {
         XCTAssertTrue(ClaudeProvider.expiredMessage(nil).contains("Claude Code"))
         XCTAssertNotEqual(ClaudeProvider.expiredMessage(.noCLI), ClaudeProvider.expiredMessage(nil))
         XCTAssertEqual(ClaudeProvider.expiredMessage(.coolingDown), ClaudeProvider.expiredMessage(.failed("x")))
+    }
+
+    /// Refused for the rate: that sign-in is left alone for five minutes,
+    /// another is not, and the refusal is known by its body as well.
+    func testARateLimitedSignInIsLeftAloneForFiveMinutes() {
+        let hold = ClaudeProvider.RateLimitHold()
+        let now = Date()
+        XCTAssertFalse(hold.holding("a", now: now))
+        hold.note("a", now: now)
+        XCTAssertTrue(hold.holding("a", now: now.addingTimeInterval(299)))
+        XCTAssertFalse(hold.holding("b", now: now.addingTimeInterval(10)))
+        XCTAssertFalse(hold.holding("a", now: now.addingTimeInterval(301)))
+
+        let refused = Data(#"{"type":"error","error":{"type":"rate_limit_error","message":"Rate limited. Please try again later."}}"#.utf8)
+        XCTAssertTrue(ClaudeProvider.isRateLimitBody(refused))
+        XCTAssertFalse(ClaudeProvider.isRateLimitBody(Data(#"{"five_hour":{"utilization":12}}"#.utf8)))
+        XCTAssertFalse(ClaudeProvider.isRateLimitBody(Data(#"{"error":{"type":"authentication_error"}}"#.utf8)))
     }
 }

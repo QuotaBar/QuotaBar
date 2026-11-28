@@ -641,8 +641,8 @@ public struct ClaudeProvider: QuotaProvider {
                 "Claude Code 的登录已过期，QuotaBar 找不到 `claude` 来让它续期。运行一次 Claude Code 即可。")
         case .failed?, .coolingDown?:
             return L10n.t(
-                "Claude Code's sign-in has run out and did not renew when QuotaBar asked; QuotaBar asks again within half an hour. Running Claude Code once renews it too.",
-                "Claude Code 的登录已过期，QuotaBar 让它续期没有成功，半小时内会再试；运行一次 Claude Code 也能续期。")
+                "Claude Code's sign-in has run out and did not renew when QuotaBar asked; QuotaBar asks again within a few minutes. Running Claude Code once renews it too.",
+                "Claude Code 的登录已过期，QuotaBar 让它续期没有成功，几分钟内会再试；运行一次 Claude Code 也能续期。")
         default:
             return L10n.t(
                 "Claude Code's sign-in has run out. Running Claude Code once renews it; there is no need to sign in again.",
@@ -663,7 +663,15 @@ public struct ClaudeProvider: QuotaProvider {
     static func usage(token: String, plan: String?) async throws -> UsageSnapshot {
         let headers = headers(token: token)
         let url = URL(string: "https://api.anthropic.com/api/oauth/usage")!
-        let response = try await HTTP.get(url, headers: headers).requireOK()
+        // Told to slow down: asking again at every refresh keeps the limit
+        // up, so the sign-in is left alone for a while.
+        if rateLimits.holding(token) { throw ProviderError.rateLimited }
+        let answer = try await HTTP.get(url, headers: headers)
+        if answer.status == 429 || isRateLimitBody(answer.data) {
+            rateLimits.note(token)
+            throw ProviderError.rateLimited
+        }
+        let response = try answer.requireOK()
         var snapshot = try parse(response.data)
         // The usage endpoint does not name the plan; Claude Code's item does.
         if snapshot.planName == nil { snapshot.planName = plan }
@@ -672,6 +680,40 @@ public struct ClaudeProvider: QuotaProvider {
         snapshot.account = await profile(token: token)?.email
         snapshot.resetCredits = await resetCredits(headers: headers, token: token, windows: snapshot.windows)
         return snapshot
+    }
+
+    // MARK: Rate limit
+
+    static let rateLimits = RateLimitHold()
+
+    /// A sign-in the usage endpoint refused for the rate, by token, and
+    /// until when it is not asked again: five minutes. The limit is the
+    /// account's, shared with every Claude Code session on it, and each
+    /// request made while it holds renews it.
+    final class RateLimitHold: @unchecked Sendable {
+        static let seconds: TimeInterval = 5 * 60
+        private let lock = NSLock()
+        private var until: [String: Date] = [:]
+
+        func holding(_ token: String, now: Date = .now) -> Bool {
+            lock.withLock { (until[token] ?? .distantPast) > now }
+        }
+
+        func note(_ token: String, now: Date = .now) {
+            lock.withLock {
+                until = until.filter { $0.value > now }
+                until[token] = now.addingTimeInterval(Self.seconds)
+            }
+        }
+    }
+
+    /// `{"type":"error","error":{"type":"rate_limit_error",…}}`, which has
+    /// come with a 200 as well as a 429.
+    static func isRateLimitBody(_ data: Data) -> Bool {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let error = root["error"] as? [String: Any]
+        else { return false }
+        return error["type"] as? String == "rate_limit_error"
     }
 
     // MARK: Limit resets

@@ -434,8 +434,18 @@ final class UsageStore: ObservableObject {
     // MARK: Refreshing
 
     func refreshAll() {
-        refresh(enabled.filter { !isLoading($0) })
+        refresh(enabled.filter { !isLoading($0) && !(holdsClaudeAfterWake && $0 == .claude) })
         refreshCost()
+    }
+
+    /// A minute after the Mac wakes, Claude is left alone by the automatic
+    /// refreshes: every Claude Code session asleep with it reconnects in
+    /// that minute, and the usage endpoint's rate limit is the account's.
+    /// The owner's own refresh still reads.
+    static let wakeGrace: TimeInterval = 60
+
+    private var holdsClaudeAfterWake: Bool {
+        wokeAt.map { Date().timeIntervalSince($0) < Self.wakeGrace } ?? false
     }
 
     func refresh(_ id: ProviderID) {
@@ -494,6 +504,7 @@ final class UsageStore: ObservableObject {
         let started = Date()
         config.invalidateCredentialCache()
         LocalCredentials.invalidateClaudeToken()
+        CLIRenewal.retryOnRequest()
         startAutoRefresh()
         Task {
             async let providers: Void = refreshNow(enabled)
@@ -1391,14 +1402,20 @@ final class UsageStore: ObservableObject {
     }
 
     /// Refresh shortly after wake and when the network recovers, mirroring
-    /// codex-island's resilience without probing into the post-wake burst.
+    /// codex-island's resilience without probing into the post-wake burst:
+    /// Claude waits out `wakeGrace`.
+    private var wokeAt: Date?
+
     private func startSystemObservers() {
         let center = NSWorkspace.shared.notificationCenter
         systemObservers.append(center.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
+                self?.wokeAt = Date()
                 try? await Task.sleep(for: .seconds(5))
                 self?.refreshAll()
+                try? await Task.sleep(for: .seconds(Self.wakeGrace - 4))
+                self?.refresh(.claude)
             }
         })
         let monitor = NWPathMonitor()

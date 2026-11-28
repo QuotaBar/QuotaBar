@@ -109,6 +109,7 @@ struct ProviderCardView: View {
                     } else {
                         CalloutButton(symbol: "arrow.clockwise", help: L10n.t("Refresh \(store.displayName(for: id))", "刷新 \(store.displayName(for: id))")) {
                             refreshing = true
+                            CLIRenewal.retryOnRequest()
                             store.refresh(id)
                         }
                     }

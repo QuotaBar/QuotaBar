@@ -186,6 +186,23 @@ enum XSubscriptionClient {
         return Probe(migrated: true, snapshot: snapshot)
     }
 
+    /// The shared usage did not come with this reading, and the one kept
+    /// from before has it for the same subscription: the card keeps the old
+    /// figure, marked as not updated, instead of trading it for an empty bar.
+    /// A first reading, or one of another subscription, is shown as it is.
+    static func lostUsage(_ snapshot: UsageSnapshot, kept: UsageSnapshot?) -> Bool {
+        guard snapshot.xSubscription != nil, !snapshot.windows.contains(where: { $0.usedPercent != nil }),
+              let kept, kept.xSubscription != nil, kept.windows.contains(where: { $0.usedPercent != nil })
+        else { return false }
+        guard let now = snapshot.xSubscription?.verifiedIdentity, let before = kept.xSubscription?.verifiedIdentity
+        else { return true }
+        return now == before
+    }
+
+    static var lostUsageError: ProviderError {
+        .network(L10n.t("The shared usage could not be read this time.", "这次未能读取共享用量。"))
+    }
+
     static func supportedTier(_ raw: String?) -> String? {
         guard let tier = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
               XSubscriptionInfo.supportedTiers.contains(tier) else { return nil }

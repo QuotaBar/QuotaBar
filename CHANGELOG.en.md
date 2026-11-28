@@ -11,6 +11,12 @@ Server moves, the website, and build or release scripts don't change the app its
 
 - The X subscription's card can leave out the API balance and keep only the limit's bar: tick Balance under Hide Limits in the card's menu. Low-balance alerts are unaffected.
 
+#### Fixed
+
+- Once a Claude or Grok sign-in had run out and one renewal failed, every refresh for the next half hour showed old figures. A failed renewal is now tried again after 5 minutes, and the refresh button (the panel's or a card's) has it tried again after 1 minute at the soonest.
+- A rate-limited Claude sign-in was asked again at every refresh, which kept the limit up. It is now left alone for 5 minutes, with the last figures kept; and for the first minute after the Mac wakes, automatic refreshes leave Claude alone too. Your own refresh still reads.
+- When the X subscription's shared usage failed to read once, the card's figure was replaced by an empty bar. The last figure read now stays, marked as not updated this time.
+
 ### 2026-11-21
 
 #### Fixed

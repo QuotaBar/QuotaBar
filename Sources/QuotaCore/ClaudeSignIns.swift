@@ -344,7 +344,7 @@ public enum ClaudeSignIns {
 
     public static var expiredMessage: String {
         L10n.t(
-            "This sign-in has run out. QuotaBar asks Claude Code to renew it, at most every half hour; running Claude Code with this CLAUDE_CONFIG_DIR renews it too.",
-            "这个登录已过期。QuotaBar 会让 Claude Code 续期（半小时内最多一次）；用这个 CLAUDE_CONFIG_DIR 运行一次 Claude Code 也能续期。")
+            "This sign-in has run out. QuotaBar asks Claude Code to renew it; running Claude Code with this CLAUDE_CONFIG_DIR renews it too.",
+            "这个登录已过期。QuotaBar 会让 Claude Code 续期；用这个 CLAUDE_CONFIG_DIR 运行一次 Claude Code 也能续期。")
     }
 }
