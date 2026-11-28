@@ -1131,6 +1131,16 @@ enum Snapshot {
             Text("独立验证样本 · 合并后只显示一份共享额度").font(.system(size: 12)).foregroundStyle(.white)
             ProviderCallout(store: shared, id: .grok, detail: true)
         }.padding(20).environment(\.colorScheme, .dark), to: url, name: "xsubscription-shared", backing: Color(hex: "303840"))
+        // The panel's card opened: the API balance is a row under the arrow.
+        shared.experience.expandedCards = [ProviderID.grok.rawValue]
+        render(
+            ProviderCardView(store: shared, id: .grok)
+                .frame(width: 340)
+                .padding(12)
+                .background(Color(white: 0.06))
+                .environment(\.colorScheme, .dark),
+            to: url, name: "xsubscription-panel-expanded", backing: Color(white: 0.06))
+        shared.experience.expandedCards = []
         var oldCursor = cursor
         oldCursor.xSubscription = nil
         oldCursor.planName = "Pro Plus"

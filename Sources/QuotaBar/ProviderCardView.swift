@@ -232,6 +232,7 @@ struct ProviderCardView: View {
 
     private func hasMore(_ snapshot: UsageSnapshot) -> Bool {
         !rest(snapshot).isEmpty || !credits(snapshot).isEmpty || snapshot.resetCredits?.isShown == true || id.costSource != nil
+            || store.sideBalanceRow(for: id) != nil
             || snapshot.balance.map(BalanceSheetView.hasMore) == true
             || StatusPages.page(for: id) != nil || store.dashboardURL(for: id) != nil
     }
@@ -287,6 +288,9 @@ struct ProviderCardView: View {
             }
             ForEach(credits(snapshot)) { window in
                 BalanceCreditRow(store: store, window: window, accent: Color(hex: id.accentHex))
+            }
+            if let row = store.sideBalanceRow(for: id) {
+                BalanceCreditRow(store: store, window: row, accent: Color(hex: id.accentHex))
             }
             if id == .codex {
                 CodexAccountsSection(store: store, accounts: store.codexAccounts, compact: compact, forExport: forExport)
@@ -521,11 +525,6 @@ struct ProviderQuickMenus: View {
         if let snapshot = store.displayPhase(for: id)?.snapshot, !snapshot.windows.isEmpty {
             windowsMenu(snapshot)
             if store.reportedWindows(for: id).count > 1 { hideMenu }
-            if store.hasHideableBalance(for: id) {
-                Toggle(L10n.t("Show Balance", "显示余额"), isOn: Binding(
-                    get: { store.showsBalance(for: id) },
-                    set: { on in withAnimation(Motion.animation(Motion.spring)) { store.setShowsBalance(on, for: id) } }))
-            }
             ringMenu(snapshot)
         }
         placesMenu
@@ -549,7 +548,7 @@ struct ProviderQuickMenus: View {
             Button(L10n.t("Show All", "全部显示")) {
                 withAnimation(Motion.animation(Motion.spring)) { store.showAllWindows(for: id) }
             }
-            .disabled(showing == windows.count)
+            .disabled(store.experience.hiddenWindows[id.rawValue] == nil)
         }
     }
 

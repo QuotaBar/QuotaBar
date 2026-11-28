@@ -102,22 +102,27 @@ public extension UsageSnapshot {
         var copy = self
         let kept = windows.filter { !hidden.contains($0.id) }
         if !kept.isEmpty, kept.count != windows.count { copy.windows = kept }
-        if hasBalanceBesideLimits, !hidden.contains(Self.balanceShownID) { copy.balance = nil }
+        if hasBalanceBesideLimits { copy.balance = nil }
         return copy
     }
 
-    /// Kept in the same list as the hidden windows' ids, and the other way
-    /// round: with it, the balance beside the limits is drawn. Not a
-    /// window's id, which is its title.
-    static let balanceShownID = "quotabar.balance.shown"
-
     /// A balance held beside limits of the plan's own — the X API credit of
-    /// an X subscription. The card is about the limits, so it is left off
-    /// unless the owner asks for it from the card's menu. A prepaid
-    /// account's balance is all its card has, and always shows.
+    /// an X subscription. The card is about the limits, so the balance is
+    /// not drawn over them: the dock's card leaves it out, and the panel's
+    /// lists it under the arrow with the other credits (`sideBalanceRow`).
+    /// A prepaid account's balance is all its card has, and always shows.
     var hasBalanceBesideLimits: Bool {
         guard let balance else { return false }
         return windows.contains { !balance.representedWindowIDs.contains($0.id) }
+    }
+
+    /// That balance as a row for under the panel card's arrow.
+    var sideBalanceRow: UsageWindow? {
+        guard hasBalanceBesideLimits, let balance, !balance.balances.isEmpty else { return nil }
+        var row = UsageWindow(title: L10n.t("API balance", "API 余额"))
+        row.credit = CreditAmount(amount: balance.balanceLine)
+        row.extra = true
+        return row
     }
 }
 

@@ -57,7 +57,7 @@ Latest release **0.6.4** (2026-11-28) · **1** changes in development · [full c
 
 **Changed**
 
-- The X subscription's card no longer shows the API balance by default, only the limit's bar. Turn on Show Balance in the card's menu to have it back. 0.6.4 had it the other way round: shown, and turned off under Hide Limits.
+- The X subscription's card no longer draws the API balance over its limit, only the limit's bar. In the menu-bar panel the balance is listed under the card's arrow with the other credits; the dock's card leaves it out. 0.6.4 needed it ticked under Hide Limits to go away, and that item is gone.
 
 </details>
 
