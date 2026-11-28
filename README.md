@@ -50,9 +50,18 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.4** (2026-11-28) · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.4** (2026-11-28) · **1** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-11-28</b> · Unreleased · 1 changed</summary>
+
+**Changed**
+
+- The X subscription's card no longer shows the API balance by default, only the limit's bar. Turn on Show Balance in the card's menu to have it back. 0.6.4 had it the other way round: shown, and turned off under Hide Limits.
+
+</details>
+
+<details>
 <summary><b>2026-11-28</b> · 0.6.4 · 1 added · 3 fixed</summary>
 
 **Added**
@@ -74,15 +83,6 @@ Latest release **0.6.4** (2026-11-28) · [full changelog](CHANGELOG.en.md)
 
 - With Glow turned off, the notch island's outline still flashed amber or red when a quota was nearly out. Glow off now means no coloured outline at all.
 - The menu panel's Compact density looked almost the same as Regular. Compact now puts each quota window on one line (name, bar, percentage, time to reset) and keeps only the provider's name in the card header, with the plan and account on hover over the name, so many providers fit without scrolling.
-
-</details>
-
-<details>
-<summary><b>2026-11-20</b> · 0.6.2 · 1 fixed</summary>
-
-**Fixed**
-
-- Google now ships Antigravity inside Gemini.app (`/Applications/Gemini.app`, with no Antigravity.app), and the Antigravity card stopped finding the quota. It now reads the local service from the address Gemini.app records for itself, and from the `agy` bundled in Gemini.app while the app is closed; Antigravity.app works as before.
 
 </details>
 

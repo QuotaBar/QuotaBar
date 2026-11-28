@@ -3,6 +3,14 @@
 New features, style changes and fixes in the QuotaBar app, newest first by version and day.
 Server moves, the website, and build or release scripts don't change the app itself and aren't recorded here.
 
+## Unreleased
+
+### 2026-11-28
+
+#### Changed
+
+- The X subscription's card no longer shows the API balance by default, only the limit's bar. Turn on Show Balance in the card's menu to have it back. 0.6.4 had it the other way round: shown, and turned off under Hide Limits.
+
 ## 0.6.4 · 2026-11-28
 
 ### 2026-11-28

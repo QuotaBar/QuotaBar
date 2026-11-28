@@ -49,9 +49,18 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.4**（2026-11-28） · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.4**（2026-11-28） · 开发中 **1** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
+<summary><b>2026-11-28</b> · 未发布 · 调整 1</summary>
+
+**调整**
+
+- X 订阅的卡片默认不再显示 API 余额，只显示额度进度条。需要余额时，在卡片菜单里打开「显示余额」。0.6.4 里是反过来的：默认显示，要到「隐藏额度」里去关。
+
+</details>
+
+<details>
 <summary><b>2026-11-28</b> · 0.6.4 · 新增 1 · 修复 3</summary>
 
 **新增**
@@ -73,15 +82,6 @@ Gatekeeper 可以直接打开。
 
 - 刘海岛关掉「光晕」后，额度快用完时轮廓仍会闪琥珀色或红色。现在关掉光晕就不再有任何彩色轮廓。
 - 下拉面板的「紧凑」密度和「标准」几乎看不出区别。现在紧凑模式下每个额度窗口压成一行（名称、进度条、百分比、距离重置的时间），卡片头部只留服务商名称，套餐和账号悬停名称时显示，接入多个服务商时不用再滚动。
-
-</details>
-
-<details>
-<summary><b>2026-11-20</b> · 0.6.2 · 修复 1</summary>
-
-**修复**
-
-- Google 把 Antigravity 装进了 Gemini.app（`/Applications/Gemini.app`，不再有 Antigravity.app），之后 Antigravity 卡片读不到额度。现在能从 Gemini.app 自己记下的本地服务地址读取，Gemini.app 没开时改用它自带的 `agy` 读取；还在用 Antigravity.app 的照旧。
 
 </details>
 

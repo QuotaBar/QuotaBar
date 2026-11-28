@@ -1128,7 +1128,7 @@ enum Snapshot {
             try? json.write(to: url.appendingPathComponent("verification.json"))
         }
         render(VStack(alignment: .leading, spacing: 14) {
-            Text("独立验证样本 · 合并后只显示一份共享额度和余额").font(.system(size: 12)).foregroundStyle(.white)
+            Text("独立验证样本 · 合并后只显示一份共享额度").font(.system(size: 12)).foregroundStyle(.white)
             ProviderCallout(store: shared, id: .grok, detail: true)
         }.padding(20).environment(\.colorScheme, .dark), to: url, name: "xsubscription-shared", backing: Color(hex: "303840"))
         var oldCursor = cursor
