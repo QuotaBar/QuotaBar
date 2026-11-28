@@ -49,10 +49,10 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.2**（2026-11-20） · 开发中 **6** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.4**（2026-11-28） · [完整更新日志](CHANGELOG.md)
 
 <details open>
-<summary><b>2026-11-28</b> · 未发布 · 新增 1 · 修复 3</summary>
+<summary><b>2026-11-28</b> · 0.6.4 · 新增 1 · 修复 3</summary>
 
 **新增**
 
@@ -67,7 +67,7 @@ Gatekeeper 可以直接打开。
 </details>
 
 <details>
-<summary><b>2026-11-21</b> · 未发布 · 修复 2</summary>
+<summary><b>2026-11-21</b> · 0.6.4 · 修复 2</summary>
 
 **修复**
 

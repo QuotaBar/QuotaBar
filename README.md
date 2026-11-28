@@ -50,10 +50,10 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.2** (2026-11-20) · **6** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.4** (2026-11-28) · [full changelog](CHANGELOG.en.md)
 
 <details open>
-<summary><b>2026-11-28</b> · Unreleased · 1 added · 3 fixed</summary>
+<summary><b>2026-11-28</b> · 0.6.4 · 1 added · 3 fixed</summary>
 
 **Added**
 
@@ -68,7 +68,7 @@ Latest release **0.6.2** (2026-11-20) · **6** changes in development · [full c
 </details>
 
 <details>
-<summary><b>2026-11-21</b> · Unreleased · 2 fixed</summary>
+<summary><b>2026-11-21</b> · 0.6.4 · 2 fixed</summary>
 
 **Fixed**
 
