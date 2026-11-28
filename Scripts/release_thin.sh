@@ -59,7 +59,7 @@ thin() {
   ditto -c -k --keepParent "$app" "$work/QuotaBar.zip"
   notarize "$work/QuotaBar.zip"
   xcrun stapler staple "$app"
-  spctl -a -vv "$app" 2>&1 | grep -q accepted || die "Gatekeeper 不接受 $label 的 app"
+  grep -q accepted <<<"$(spctl -a -vv "$app" 2>&1 || true)" || die "Gatekeeper 不接受 $label 的 app"
 
   stage="$work/stage/QuotaBar"
   mkdir -p "$stage"
@@ -70,7 +70,7 @@ thin() {
   codesign --force --timestamp --sign "$SIGN_ID" "$dmg"
   notarize "$dmg"
   xcrun stapler staple "$dmg"
-  spctl -a -t open --context context:primary-signature -v "$dmg" 2>&1 | grep -q accepted \
+  grep -q accepted <<<"$(spctl -a -t open --context context:primary-signature -v "$dmg" 2>&1 || true)" \
     || die "Gatekeeper 不接受 $dmg"
   rm -rf "$work"
   echo "✅ $dmg  $(du -h "$dmg" | cut -f1)"

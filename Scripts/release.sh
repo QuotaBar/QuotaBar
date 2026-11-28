@@ -28,7 +28,9 @@ fi
 
 # Refuse to publish something Gatekeeper would reject on the user's machine.
 if [ "${SKIP_NOTARIZE:-0}" != "1" ]; then
-  if ! spctl -a -vv "$APP" 2>&1 | grep -q accepted; then
+  # Read whole, then searched: under pipefail, grep -q leaving at its first
+  # match can end spctl with SIGPIPE and fail an accepted bundle.
+  if ! grep -q accepted <<<"$(spctl -a -vv "$APP" 2>&1 || true)"; then
     echo "error: Gatekeeper still rejects the bundle — not releasing." >&2
     spctl -a -vv "$APP" || true
     exit 1
@@ -61,8 +63,7 @@ if [ -n "$SIGN_ID_USED" ]; then
     echo "Notarizing the disk image…"
     xcrun notarytool submit "$DIST/$DMG_NAME" --keychain-profile "$NOTARY_PROFILE" --wait
     xcrun stapler staple "$DIST/$DMG_NAME"
-    if ! spctl -a -t open --context context:primary-signature -v "$DIST/$DMG_NAME" 2>&1 \
-      | grep -q accepted
+    if ! grep -q accepted <<<"$(spctl -a -t open --context context:primary-signature -v "$DIST/$DMG_NAME" 2>&1 || true)"
     then
       echo "error: Gatekeeper rejects the disk image — not releasing." >&2
       spctl -a -t open --context context:primary-signature -v "$DIST/$DMG_NAME" || true

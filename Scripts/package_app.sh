@@ -153,7 +153,7 @@ fi
 # ---- Report -----------------------------------------------------------------
 
 echo
-if spctl -a -vv "$APP" 2>&1 | grep -q accepted; then
+if grep -q accepted <<<"$(spctl -a -vv "$APP" 2>&1 || true)"; then
   echo "✅ Gatekeeper: accepted — this build can be handed to other people."
 elif [ "$SIGNED_PROPERLY" = "1" ]; then
   echo "⚠️  Signed with Developer ID but not notarized."
