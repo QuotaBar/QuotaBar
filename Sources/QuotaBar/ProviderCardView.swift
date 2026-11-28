@@ -519,7 +519,7 @@ struct ProviderQuickMenus: View {
     var body: some View {
         if let snapshot = store.displayPhase(for: id)?.snapshot, !snapshot.windows.isEmpty {
             windowsMenu(snapshot)
-            if store.reportedWindows(for: id).count > 1 { hideMenu }
+            if store.reportedWindows(for: id).count > 1 || store.hasHideableBalance(for: id) { hideMenu }
             ringMenu(snapshot)
         }
         placesMenu
@@ -538,6 +538,11 @@ struct ProviderQuickMenus: View {
                     get: { hidden },
                     set: { on in withAnimation(Motion.animation(Motion.spring)) { store.setWindowHidden(window.id, on, for: id) } }))
                     .disabled(!hidden && showing == 1)
+            }
+            if store.hasHideableBalance(for: id) {
+                Toggle(L10n.t("Balance", "余额"), isOn: Binding(
+                    get: { store.isWindowHidden(UsageSnapshot.balanceHideID, for: id) },
+                    set: { on in withAnimation(Motion.animation(Motion.spring)) { store.setWindowHidden(UsageSnapshot.balanceHideID, on, for: id) } }))
             }
             Divider()
             Button(L10n.t("Show All", "全部显示")) {

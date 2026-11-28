@@ -49,9 +49,18 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.2**（2026-11-20） · 开发中 **2** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.2**（2026-11-20） · 开发中 **3** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
+<summary><b>2026-11-28</b> · 未发布 · 新增 1</summary>
+
+**新增**
+
+- X 订阅的卡片可以不显示 API 余额，只留额度进度条：在卡片菜单的「隐藏额度」里勾选「余额」。低余额提醒不受影响。
+
+</details>
+
+<details>
 <summary><b>2026-11-21</b> · 未发布 · 修复 2</summary>
 
 **修复**
@@ -67,18 +76,6 @@ Gatekeeper 可以直接打开。
 **修复**
 
 - Google 把 Antigravity 装进了 Gemini.app（`/Applications/Gemini.app`，不再有 Antigravity.app），之后 Antigravity 卡片读不到额度。现在能从 Gemini.app 自己记下的本地服务地址读取，Gemini.app 没开时改用它自带的 `agy` 读取；还在用 Antigravity.app 的照旧。
-
-</details>
-
-<details>
-<summary><b>2026-11-16</b> · 0.6.2 · 修复 4</summary>
-
-**修复**
-
-- 在设置里添加的第二个 Claude 登录，令牌过期后一直续期失败，卡片停在旧数据上，提示「QuotaBar 让它续期没有成功」。原因是这类登录没走过 Claude Code 的首次引导，续期时停在了主题选择和安全提示页，信任文件夹的对话框也会因为按键太早选回「No, exit」。现在都能正确走过去；新添加的登录不会再出现这些页面。
-- `~/.claude/projects` 或 `~/.codex/sessions` 是符号链接（比如放在 dotfiles 或另一块盘上）时，花费、项目和归档全是空的；现在会跟随链接读取。
-- Grok 的周额度在两个周期的数据之间来回跳时，同一次重置会反复弹通知、播动画；现在 Grok 要等旧的重置时间真正过了才算重置，而且每次重置不论哪个服务商都只提醒一次。
-- 用 Builder ID 登录的 Kiro（本地只有令牌、没有 profile）一直显示「未配置」；现在能读到额度。
 
 </details>
 

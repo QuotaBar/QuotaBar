@@ -260,18 +260,27 @@ extension UsageStore {
         return (projection.snapshots[projection.owner(for: id)] ?? states[id]?.snapshot)?.windows ?? []
     }
 
+    /// Whether the reading holds a balance beside its limits, which the
+    /// card's menu can hide like a window.
+    func hasHideableBalance(for id: ProviderID) -> Bool {
+        let projection = XSubscriptionGrouping.project(reported, presentProviders: Set(enabled))
+        return (projection.snapshots[projection.owner(for: id)] ?? reported[id])?.hasBalanceBesideLimits == true
+    }
+
     func isWindowHidden(_ windowID: String, for id: ProviderID) -> Bool {
         experience.hiddenWindows[id.rawValue]?.contains(windowID) == true
     }
 
     /// Hides a window everywhere the provider shows, or brings it back. The
-    /// last window still showing cannot be hidden.
+    /// last window still showing cannot be hidden; the balance beside the
+    /// windows always can.
     func setWindowHidden(_ windowID: String, _ hidden: Bool, for id: ProviderID) {
-        let reportedIDs = reportedWindows(for: id).map(\.id)
+        let windowIDs = reportedWindows(for: id).map(\.id)
+        let reportedIDs = windowIDs + (hasHideableBalance(for: id) ? [UsageSnapshot.balanceHideID] : [])
         // Ids the provider no longer reports are dropped as the list changes.
         var list = (experience.hiddenWindows[id.rawValue] ?? []).filter { reportedIDs.contains($0) && $0 != windowID }
         if hidden { list.append(windowID) }
-        guard list.count < reportedIDs.count else { return }
+        guard list.filter(windowIDs.contains).count < windowIDs.count else { return }
         updateExperience { $0.hiddenWindows[id.rawValue] = list.isEmpty ? nil : list }
     }
 

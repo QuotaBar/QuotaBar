@@ -136,6 +136,26 @@ final class CardWindowsTests: XCTestCase {
         let snapshot = UsageSnapshot(planName: nil, account: nil, windows: [window("Week", 604_800)])
         XCTAssertEqual(ids(snapshot.hiding(["Week"]).windows), ["Week"])
     }
+
+    /// An X subscription's API credit beside its weekly limit: hidden from
+    /// the card's menu, the bar stays. A prepaid account keeps its balance.
+    func testHidingTheBalanceBesideLimitsLeavesTheBars() {
+        let week = window("Week", 604_800, used: 9)
+        let sheet = BalanceSheet(balances: [AccountBalance(currency: "USD", total: 0, paid: 0)])
+        var snapshot = UsageSnapshot(planName: "Premium", account: nil, windows: [week])
+        snapshot.balance = sheet
+        XCTAssertTrue(snapshot.hasBalanceBesideLimits)
+        let shown = snapshot.hiding([UsageSnapshot.balanceHideID])
+        XCTAssertNil(shown.balance)
+        XCTAssertEqual(ids(shown.windows), ["Week"])
+        XCTAssertNotNil(snapshot.hiding(["Week"]).balance, "hiding a window leaves the balance")
+
+        let figure = UsageWindow(title: "Balance", detail: "Balance $5.00")
+        var prepaid = UsageSnapshot(planName: nil, account: nil, windows: [figure])
+        prepaid.balance = BalanceSheet(balances: sheet.balances, representedWindowIDs: [figure.id])
+        XCTAssertFalse(prepaid.hasBalanceBesideLimits)
+        XCTAssertNotNil(prepaid.hiding([UsageSnapshot.balanceHideID]).balance)
+    }
 }
 
 final class WindowRenameTests: XCTestCase {

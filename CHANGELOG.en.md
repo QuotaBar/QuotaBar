@@ -5,6 +5,12 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ## Unreleased
 
+### 2026-11-28
+
+#### Added
+
+- The X subscription's card can leave out the API balance and keep only the limit's bar: tick Balance under Hide Limits in the card's menu. Low-balance alerts are unaffected.
+
 ### 2026-11-21
 
 #### Fixed

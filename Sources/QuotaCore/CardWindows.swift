@@ -99,11 +99,23 @@ public extension UsageSnapshot {
     /// since a card with nothing on it looks broken.
     func hiding(_ hidden: [String]?) -> UsageSnapshot {
         guard let hidden, !hidden.isEmpty else { return self }
-        let kept = windows.filter { !hidden.contains($0.id) }
-        guard !kept.isEmpty, kept.count != windows.count else { return self }
         var copy = self
-        copy.windows = kept
+        let kept = windows.filter { !hidden.contains($0.id) }
+        if !kept.isEmpty, kept.count != windows.count { copy.windows = kept }
+        if hidden.contains(Self.balanceHideID), hasBalanceBesideLimits { copy.balance = nil }
         return copy
+    }
+
+    /// What the hidden list holds for the balance: not a window's id, which
+    /// is its title.
+    static let balanceHideID = "quotabar.balance"
+
+    /// A balance held beside limits of the plan's own — the X API credit of
+    /// an X subscription — which can be hidden and leave the card its bars.
+    /// A prepaid account's balance is all its card has, and stays.
+    var hasBalanceBesideLimits: Bool {
+        guard let balance else { return false }
+        return windows.contains { !balance.representedWindowIDs.contains($0.id) }
     }
 }
 
