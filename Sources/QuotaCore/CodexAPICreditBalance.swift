@@ -229,15 +229,15 @@ extension CodexAPICredits {
         let grants = ((root["grants"] as? [String: Any])?["data"] as? [[String: Any]]) ?? []
         if let expiring {
             let match = grants.first { grant in
-                guard let seconds = number(grant["expires_at"]) else { return false }
+                guard let seconds = ProviderJSON.number(grant["expires_at"]) else { return false }
                 return abs(seconds - expiring.timeIntervalSince1970) < 2 * 86_400
             }
-            if let match, let granted = number(match["grant_amount"]), granted > 0 {
-                return Balance(granted: granted, used: number(match["used_amount"]) ?? 0, estimated: false)
+            if let match, let granted = ProviderJSON.number(match["grant_amount"]), granted > 0 {
+                return Balance(granted: granted, used: ProviderJSON.number(match["used_amount"]) ?? 0, estimated: false)
             }
         }
-        guard let granted = number(root["total_granted"]), granted > 0 else { return nil }
-        let used = number(root["total_used"]) ?? number(root["total_available"]).map { granted - $0 } ?? 0
+        guard let granted = ProviderJSON.number(root["total_granted"]), granted > 0 else { return nil }
+        let used = ProviderJSON.number(root["total_used"]) ?? ProviderJSON.number(root["total_available"]).map { granted - $0 } ?? 0
         return Balance(granted: granted, used: max(used, 0), estimated: false)
     }
 
@@ -284,7 +284,7 @@ extension CodexAPICredits {
             for result in bucket["results"] as? [[String: Any]] ?? [] {
                 guard let amount = result["amount"] as? [String: Any],
                       (amount["currency"] as? String ?? "usd").lowercased() == "usd",
-                      let value = number(amount["value"])
+                      let value = ProviderJSON.number(amount["value"])
                 else { continue }
                 total += value
             }
@@ -293,11 +293,4 @@ extension CodexAPICredits {
         return (total, more ? root["next_page"] as? String : nil)
     }
 
-    private static func number(_ value: Any?) -> Double? {
-        if let text = value as? String { return Double(text).flatMap { $0.isFinite ? $0 : nil } }
-        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite {
-            return number.doubleValue
-        }
-        return nil
-    }
 }

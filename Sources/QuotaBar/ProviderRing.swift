@@ -459,15 +459,7 @@ struct ProviderCallout: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The CLI whose local logs this provider's traffic lands in, if any.
-    private var costSource: CostSource? {
-        switch id {
-        case .claude: .claudeCode
-        case .codex: .codexCLI
-        case .opencodeGo: .openCode
-        default: nil
-        }
-    }
+    private var costSource: CostSource? { id.costSource }
 
     @ViewBuilder
     private var usageFace: some View {

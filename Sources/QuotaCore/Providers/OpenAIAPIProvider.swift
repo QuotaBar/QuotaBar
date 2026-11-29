@@ -144,7 +144,7 @@ public struct OpenAIAPIProvider: QuotaProvider {
                 for result in results {
                     guard let amount = result["amount"] as? [String: Any],
                           (amount["currency"] as? String ?? "usd").lowercased() == "usd",
-                          let value = number(amount["value"])
+                          let value = ProviderJSON.number(amount["value"])
                     else { continue }
                     days[start, default: Day()].cost += value
                 }
@@ -154,8 +154,8 @@ public struct OpenAIAPIProvider: QuotaProvider {
             guard let buckets = buckets(page) else { continue }
             for (start, results) in buckets {
                 for result in results {
-                    days[start, default: Day()].requests += Int(number(result["num_model_requests"]) ?? 0)
-                    days[start, default: Day()].tokens += Int((number(result["input_tokens"]) ?? 0) + (number(result["output_tokens"]) ?? 0))
+                    days[start, default: Day()].requests += Int(ProviderJSON.number(result["num_model_requests"]) ?? 0)
+                    days[start, default: Day()].tokens += Int((ProviderJSON.number(result["input_tokens"]) ?? 0) + (ProviderJSON.number(result["output_tokens"]) ?? 0))
                 }
             }
         }
@@ -248,7 +248,7 @@ public struct OpenAIAPIProvider: QuotaProvider {
               let list = root["data"] as? [[String: Any]]
         else { return nil }
         return list.compactMap { bucket in
-            guard let seconds = number(bucket["start_time"]) else { return nil }
+            guard let seconds = ProviderJSON.number(bucket["start_time"]) else { return nil }
             let start = startOfDay(Date(timeIntervalSince1970: seconds))
             return (start, bucket["results"] as? [[String: Any]] ?? [])
         }
@@ -271,15 +271,15 @@ public struct OpenAIAPIProvider: QuotaProvider {
     /// past its deadline or spent is not the next to expire.
     static func creditBalance(_ data: Data, now: Date = .now) -> CreditBalance? {
         guard let root = ProviderJSON.object(data) as? [String: Any],
-              let granted = number(root["total_granted"]),
-              let available = number(root["total_available"])
+              let granted = ProviderJSON.number(root["total_granted"]),
+              let available = ProviderJSON.number(root["total_available"])
         else { return nil }
-        let used = number(root["total_used"]) ?? max(granted - available, 0)
+        let used = ProviderJSON.number(root["total_used"]) ?? max(granted - available, 0)
         let list = ((root["grants"] as? [String: Any])?["data"] as? [[String: Any]]) ?? []
         let next = list.compactMap { grant -> (remaining: Double, expiresAt: Date)? in
-            guard let seconds = number(grant["expires_at"]), let amount = number(grant["grant_amount"]) else { return nil }
+            guard let seconds = ProviderJSON.number(grant["expires_at"]), let amount = ProviderJSON.number(grant["grant_amount"]) else { return nil }
             let expires = Date(timeIntervalSince1970: seconds)
-            let remaining = amount - (number(grant["used_amount"]) ?? 0)
+            let remaining = amount - (ProviderJSON.number(grant["used_amount"]) ?? 0)
             guard expires > now, remaining > 0 else { return nil }
             return (remaining, expires)
         }.min { $0.expiresAt < $1.expiresAt }
@@ -302,11 +302,4 @@ public struct OpenAIAPIProvider: QuotaProvider {
 
     static func nextMonth(_ date: Date) -> Date? { utc.date(byAdding: .month, value: 1, to: startOfMonth(date)) }
 
-    private static func number(_ value: Any?) -> Double? {
-        if let text = value as? String { return Double(text).flatMap { $0.isFinite ? $0 : nil } }
-        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite {
-            return number.doubleValue
-        }
-        return nil
-    }
 }

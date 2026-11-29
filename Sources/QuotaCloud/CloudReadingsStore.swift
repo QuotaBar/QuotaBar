@@ -57,9 +57,6 @@ public enum CloudReadingsRecord {
 // MARK: - Reading and writing
 
 public enum CloudSyncError: LocalizedError, Sendable {
-    /// This build carries no iCloud entitlement — a development build, or
-    /// one signed without the provisioning profile.
-    case notEntitled
     case noAccount
     case restricted
     case temporarilyUnavailable
@@ -67,8 +64,6 @@ public enum CloudSyncError: LocalizedError, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .notEntitled:
-            L10n.t("This build cannot use iCloud.", "这个版本不能使用 iCloud。")
         case .noAccount:
             L10n.t("Not signed in to iCloud. Sign in in Settings.", "尚未登录 iCloud，请在设置中登录。")
         case .restricted:

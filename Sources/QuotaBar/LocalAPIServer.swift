@@ -13,7 +13,6 @@ final class LocalAPIServer {
 
     private var listener: NWListener?
     private weak var store: UsageStore?
-    private(set) var failure: String?
 
     func apply(enabled: Bool, store: UsageStore) {
         self.store = store
@@ -31,15 +30,19 @@ final class LocalAPIServer {
                 Task { @MainActor in LocalAPIServer.shared.handle(connection) }
             }
             listener.stateUpdateHandler = { state in
-                if case let .failed(error) = state {
-                    Task { @MainActor in LocalAPIServer.shared.failure = error.localizedDescription }
+                // Failed — the port taken, say — it is let go, so the next
+                // apply starts it again instead of holding a dead listener.
+                if case .failed = state {
+                    Task { @MainActor in
+                        LocalAPIServer.shared.listener?.cancel()
+                        LocalAPIServer.shared.listener = nil
+                    }
                 }
             }
             listener.start(queue: .main)
             self.listener = listener
-            failure = nil
         } catch {
-            failure = error.localizedDescription
+            listener = nil
         }
     }
 

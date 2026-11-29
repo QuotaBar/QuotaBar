@@ -96,19 +96,21 @@ public enum ClaudeCodeRenewal {
         return CLIRenewal.firstExecutable(candidates)
     }
 
+    /// Asked once per binary — its path and when it was written — and given
+    /// ten seconds: a `--help` that never came back held every later renewal
+    /// of that sign-in behind it.
     static func supportsSafeMode(_ binary: URL) -> Bool {
-        let process = Process()
-        process.executableURL = binary
-        process.arguments = ["--help"]
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return false }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return String(decoding: data, as: UTF8.self).contains("--safe-mode")
+        let modified = (try? FileManager.default.attributesOfItem(atPath: binary.path))?[.modificationDate] as? Date
+        let key = "\(binary.path)|\(modified?.timeIntervalSince1970 ?? 0)"
+        if let known = safeModeLock.withLock({ safeModeAnswers[key] }) { return known }
+        let answer = ToolRunner.run(binary.path, ["--help"], timeout: 10)
+            .map { String(decoding: $0.output, as: UTF8.self).contains("--safe-mode") } ?? false
+        safeModeLock.withLock { safeModeAnswers[key] = answer }
+        return answer
     }
+
+    private static let safeModeLock = NSLock()
+    nonisolated(unsafe) private static var safeModeAnswers: [String: Bool] = [:]
 
     /// QuotaBar's own empty folder: the only one it ever tells Claude Code
     /// to trust.

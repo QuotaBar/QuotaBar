@@ -577,13 +577,7 @@ public struct QwenProvider: QuotaProvider {
         ratio <= 1 ? ratio * 100 : ratio
     }
 
-    static func number(_ value: Any?) -> Double? {
-        switch value {
-        case let number as NSNumber: return number.doubleValue
-        case let string as String: return Double(string)
-        default: return nil
-        }
-    }
+    static func number(_ value: Any?) -> Double? { ProviderJSON.number(value) }
 
     /// Epoch milliseconds, epoch seconds, or an ISO string.
     static func date(_ value: Any?) -> Date? {

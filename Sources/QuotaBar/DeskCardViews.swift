@@ -244,7 +244,7 @@ private struct DeskFocus: View {
                 Text(windows.lead == nil ? "—" : String(QuotaFormat.percent(store.deskShown(used)).dropLast()))
                     .font(.system(size: compact ? 44 : 52, weight: .semibold, design: .monospaced))
                     .foregroundStyle(Desk.figureColor(used))
-                    .contentTransition(.numericText(value: used))
+                    .contentTransition(.numericText(value: store.deskShown(used)))
                 Text("%").font(.system(size: compact ? 18 : 22, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
             }
             Text(caption(windows.lead, compact: compact))
@@ -352,7 +352,7 @@ private struct DeskGauge: View {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text(windows.lead == nil ? "—" : String(QuotaFormat.percent(store.deskShown(used)).dropLast()))
                                 .font(.system(size: 46, weight: .semibold, design: .monospaced)).foregroundStyle(Desk.figureColor(used))
-                                .contentTransition(.numericText(value: used))
+                                .contentTransition(.numericText(value: store.deskShown(used)))
                             Text("% \(store.deskShownLabel)").font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.6))
                         }
                     }
@@ -639,7 +639,7 @@ private struct DeskGrid: View {
                     Text(window == nil ? "—" : String(QuotaFormat.percent(store.deskShown(used)).dropLast()))
                         .font(.system(size: big ? 30 : 22, weight: .semibold, design: .monospaced)).foregroundStyle(Desk.figureColor(used))
                         .lineLimit(1).minimumScaleFactor(0.6)
-                        .contentTransition(.numericText(value: used))
+                        .contentTransition(.numericText(value: store.deskShown(used)))
                     Text("%").font(.system(size: big ? 13 : 10, weight: .medium)).foregroundStyle(.white.opacity(0.5))
                 }
                 Meter(percent: store.deskFill(window?.usedPercent), tint: Color(hex: UsageRamp.hex(used: used)), style: .stepped, height: big ? 5 : 4, track: .white.opacity(0.1))

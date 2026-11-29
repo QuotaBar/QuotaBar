@@ -93,13 +93,6 @@ extension UsageStore {
         setMeterMode(meterMode == .used ? .remaining : .used)
     }
 
-    // MARK: Archive
-
-    /// Folds the latest logs into the archive, off the main actor.
-    func updateArchive() async {
-        await refreshCostNow()
-    }
-
     // MARK: Screen sharing
 
     func restartCaptureWatch() {

@@ -24,7 +24,7 @@ public struct TraeCNProvider: QuotaProvider {
         // The app's sign-in renews itself while Trae CN is used, so it comes
         // first; a stale pasted Cookie must not shadow it.
         var appFailure: Error?
-        if let signIn = Self.appSignIn() {
+        if !ConfigStore.readsKeptKey(for: id), let signIn = Self.appSignIn() {
             do {
                 return try await Self.entitlements(token: signIn.token, api: signIn.api, account: signIn.account)
             } catch ProviderError.unauthorized {

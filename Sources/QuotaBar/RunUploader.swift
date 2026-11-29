@@ -167,10 +167,12 @@ extension RunCenter {
             isUploadingUsage = false
             if !upload.usagePending.isEmpty, upload.usageError == nil {
                 usageTask?.cancel()
-                usageTask = Task { [weak self] in
+                // The outer task already holds self; a weak capture here
+                // only looked as if it let go.
+                usageTask = Task {
                     try? await Task.sleep(for: .seconds(RunUploadPlan.minimumInterval))
                     guard !Task.isCancelled else { return }
-                    self?.uploadUsageIfDue()
+                    self.uploadUsageIfDue()
                 }
             }
         }

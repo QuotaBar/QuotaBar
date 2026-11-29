@@ -264,7 +264,6 @@ struct MenuPanelView: View {
     @ObservedObject var store: UsageStore
     /// Off for off-screen renders, which draw a ScrollView's content as nothing.
     var scrollable = true
-    @State private var scrollHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 52
     /// Dragging a provider card: which one, the order as it stands mid-drag,
     /// and how far the card sits from its current slot. The order is saved
@@ -303,7 +302,6 @@ struct MenuPanelView: View {
                             .onChange(of: proxy.frame(in: .global)) { _, frame in viewport = frame }
                     })
                     .onPreferenceChange(PanelHeightKey.self) { height in
-                        scrollHeight = height
                         MenuPanelController.shared.setContentHeight(height + footerHeight)
                     }
             } else {

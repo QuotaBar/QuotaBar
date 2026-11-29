@@ -689,15 +689,7 @@ private struct IslandProviderBlock: View {
     var showsTitle = true
     @Environment(\.islandTileHeight) private var tileHeight
 
-    /// The CLI whose local logs this provider's traffic lands in, if any.
-    private var costSource: CostSource? {
-        switch id {
-        case .claude: .claudeCode
-        case .codex: .codexCLI
-        case .opencodeGo: .openCode
-        default: nil
-        }
-    }
+    private var costSource: CostSource? { id.costSource }
 
     private var snapshot: UsageSnapshot? { store.displayPhase(for: id)?.snapshot }
     /// The last refresh failed and these are older numbers.

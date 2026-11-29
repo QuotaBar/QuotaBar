@@ -26,7 +26,7 @@ struct ProjectsPane: View {
                 "A project is a Git repository, recognised by its remote, so every checkout and worktree of it counts together; work outside a repository is grouped by folder. Cost is an estimate at list prices. Paths stay on this Mac.",
                 "一个项目就是一个 Git 仓库，按远端地址识别，所以同一个仓库的不同目录、worktree 算在一起；不在仓库里的按文件夹分。花费按公开价目估算。路径只留在这台 Mac 上。"))
             Spacer(minLength: 0)
-            if store.isUpdatingArchive {
+            if store.isComputingCost {
                 HStack(spacing: Design.space1 + 2) {
                     ProgressView().controlSize(.mini)
                     Text(L10n.t("Reading session logs…", "正在读取会话日志…"))

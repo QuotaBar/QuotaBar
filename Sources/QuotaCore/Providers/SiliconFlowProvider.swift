@@ -133,28 +133,15 @@ public struct SiliconFlowProvider: QuotaProvider {
         return try parseConsole(response.requireOK().data)
     }
 
-    /// `HTTPResponse` keeps no headers, so this one request is made here —
-    /// without following redirects, so the Cookie never reaches the sign-in
+    /// Without following redirects, so the Cookie never reaches the sign-in
     /// host and a redirect there reads as signed out.
     static func subjectID(page: URL, cookie: String) async throws -> String {
-        var request = URLRequest(url: page)
-        request.timeoutInterval = 20
-        request.setValue(cookie, forHTTPHeaderField: "Cookie")
-        request.setValue("text/html", forHTTPHeaderField: "Accept")
-        request.setValue(QwenProvider.browserAgent, forHTTPHeaderField: "User-Agent")
-        let http: HTTPURLResponse
-        do {
-            let (_, response) = try await URLSession.shared.data(for: request, delegate: NoRedirect())
-            guard let response = response as? HTTPURLResponse else { throw ProviderError.badResponse }
-            http = response
-        } catch let error as ProviderError {
-            throw error
-        } catch {
-            throw ProviderError.network(error.localizedDescription)
-        }
-        if (300..<400).contains(http.statusCode) { throw ProviderError.unauthorized }
-        _ = try HTTPResponse(status: http.statusCode, data: Data()).requireOK()
-        guard let subject = validSubject(http.value(forHTTPHeaderField: "x-subject-id")) else { throw ProviderError.unauthorized }
+        let response = try await HTTP.send("GET", page, headers: [
+            "Cookie": cookie, "Accept": "text/html", "User-Agent": QwenProvider.browserAgent,
+        ], followRedirects: false)
+        if (300..<400).contains(response.status) { throw ProviderError.unauthorized }
+        _ = try response.requireOK()
+        guard let subject = validSubject(response.header("x-subject-id")) else { throw ProviderError.unauthorized }
         return subject
     }
 
@@ -163,11 +150,6 @@ public struct SiliconFlowProvider: QuotaProvider {
               raw.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") })
         else { return nil }
         return raw
-    }
-
-    private final class NoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest) async -> URLRequest? { nil }
     }
 
     /// `{"code":20000,"data":{"financialInfo":{"balance":"12345000000000",…}}}` —

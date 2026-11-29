@@ -108,7 +108,8 @@ public struct ZedProvider: QuotaProvider {
     }
 
     public func fetch(config: ConfigStore) async throws -> UsageSnapshot {
-        let lookup: (state: SignInState, signIn: EditorSignIn?) = Self.hasKeychainItem() ? Self.lookup(interactive: false) : (.missing, nil)
+        let lookup: (state: SignInState, signIn: EditorSignIn?) = !ConfigStore.readsKeptKey(for: id) && Self.hasKeychainItem()
+            ? Self.lookup(interactive: false) : (.missing, nil)
         if let signIn = lookup.signIn {
             do {
                 let response = try await HTTP.get(Self.editorURL, headers: [

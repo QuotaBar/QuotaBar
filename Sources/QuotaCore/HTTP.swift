@@ -9,6 +9,13 @@ public struct HTTPResponse: Sendable {
     /// Where the request ended up after redirects — a console page that
     /// sends an expired session to its sign-in host says so only here.
     public var url: URL? = nil
+    /// The response's headers, names as sent.
+    public var headers: [String: String] = [:]
+
+    /// A header by name, in any case.
+    public func header(_ name: String) -> String? {
+        headers.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+    }
 
     public func json<T: Decodable>(_ type: T.Type, decoder: JSONDecoder = JSONDecoder()) throws -> T {
         do {
@@ -99,7 +106,8 @@ public enum HTTP {
         _ url: URL,
         headers: [String: String] = [:],
         body: Data? = nil,
-        timeout: TimeInterval = 20) async throws -> HTTPResponse
+        timeout: TimeInterval = 20,
+        followRedirects: Bool = true) async throws -> HTTPResponse
     {
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -109,17 +117,28 @@ public enum HTTP {
         }
         request.httpBody = body
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = followRedirects
+                ? try await session.data(for: request)
+                : try await session.data(for: request, delegate: NoRedirect())
             guard let http = response as? HTTPURLResponse else {
                 throw ProviderError.badResponse
             }
             logRequest(method, url, status: http.statusCode)
-            return HTTPResponse(status: http.statusCode, data: data, url: http.url)
+            var headers: [String: String] = [:]
+            for case let (name as String, value as String) in http.allHeaderFields { headers[name] = value }
+            return HTTPResponse(status: http.statusCode, data: data, url: http.url, headers: headers)
         } catch let error as ProviderError {
             throw error
         } catch {
             throw ProviderError.network(error.localizedDescription)
         }
+    }
+
+    /// Stops at a redirect, so a credential never follows it to another host
+    /// and the redirect itself is the answer.
+    private final class NoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? { nil }
     }
 
     /// `send` as a value, for code that takes its transport as a parameter

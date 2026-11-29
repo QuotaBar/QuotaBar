@@ -30,6 +30,9 @@ final class KeyAccountsModel: ObservableObject {
 
     private let config: ConfigStore
     private var lastRead: [ProviderID: Date] = [:]
+    /// Bumped by a switch or a removal: a read that set out before it
+    /// carries the old set of keys and must not land over the new one.
+    private var generation: [ProviderID: Int] = [:]
     /// The other keys are read at most this often: the card's own refresh
     /// asks each time, and several keys at a rate-limited endpoint add up.
     static let minimumInterval: TimeInterval = 120
@@ -60,6 +63,7 @@ final class KeyAccountsModel: ObservableObject {
         }
         if !force, let last = lastRead[id], Date().timeIntervalSince(last) < Self.minimumInterval { return }
         lastRead[id] = Date()
+        let started = generation[id, default: 0]
         let active = activeKeyID(for: id)
         let config = config
         let others: [(String, String?)] = keys.filter { $0.id != active }.map { key in
@@ -91,6 +95,7 @@ final class KeyAccountsModel: ObservableObject {
                 fresh[keyID] = reading
             }
         }
+        guard generation[id, default: 0] == started else { return }
         readings[id] = fresh
     }
 
@@ -102,12 +107,8 @@ final class KeyAccountsModel: ObservableObject {
         return true
     }
 
-    func rename(_ keyID: String, to label: String, for id: ProviderID) {
-        config.renameKeyAccount(keyID, to: label, for: id)
-        revision &+= 1
-    }
-
     func remove(_ keyID: String, for id: ProviderID) {
+        generation[id, default: 0] &+= 1
         config.removeKeyAccount(keyID, for: id)
         readings[id]?[keyID] = nil
         revision &+= 1
@@ -118,6 +119,7 @@ final class KeyAccountsModel: ObservableObject {
     func activate(_ keyID: String, for id: ProviderID, leaving current: UsageSnapshot?) -> UsageSnapshot? {
         let before = activeKeyID(for: id)
         guard keyID != before else { return nil }
+        generation[id, default: 0] &+= 1
         let incoming = readings[id]?[keyID]?.snapshot
         readings[id]?[keyID] = nil
         if let current { readings[id, default: [:]][before] = Reading(snapshot: current) }
@@ -131,6 +133,7 @@ extension UsageStore {
     /// Has the card read another of the provider's keys, showing that key's
     /// last figures at once while it is read again.
     func switchKey(_ keyID: String, for id: ProviderID) {
+        guard keyID != keyAccounts.activeKeyID(for: id) else { return }
         let current = states[id]?.snapshot
         let incoming = keyAccounts.activate(keyID, for: id, leaving: current)
         UsageHistoryStore.shared.clear(id)
@@ -139,5 +142,12 @@ extension UsageStore {
         switchAccount(id, showing: incoming)
         let name = keyAccounts.keys(for: id).first { $0.id == keyID }?.label ?? id.displayName
         flashNotice(L10n.t("Switched to \(name)", "已切换到 \(name)"))
+    }
+
+    /// Forgets a kept key; the card goes back to the provider's own first
+    /// if it was reading this one, the same way a switch does.
+    func removeKey(_ keyID: String, for id: ProviderID) {
+        if keyID == keyAccounts.activeKeyID(for: id) { switchKey("", for: id) }
+        keyAccounts.remove(keyID, for: id)
     }
 }

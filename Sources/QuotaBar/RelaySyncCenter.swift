@@ -49,6 +49,10 @@ final class RelaySyncCenter: ObservableObject {
     private var loopTask: Task<Void, Never>?
     private var last: (signature: CloudReadings.Signature, at: Date)?
     private var uploading = false
+    /// A forced write asked for while another was out — after a key was
+    /// replaced, say. It goes once that one is back, sealed with the key in
+    /// use then, instead of being dropped.
+    private var forcePending = false
     private var phonesLoadedAt: Date?
     private var requestCheckedAt: Date?
     private var lastHandled: Date?
@@ -236,12 +240,22 @@ final class RelaySyncCenter: ObservableObject {
     }
 
     private func upload(client: RelayClient, force: Bool) async {
-        guard !uploading, let readings, let deviceID = client.deviceID else { return }
+        if uploading {
+            if force { forcePending = true }
+            return
+        }
+        guard let readings, let deviceID = client.deviceID else { return }
         let current = readings()
         let signature = current.signature
         guard force || CloudSyncPolicy.shouldWrite(current: signature, last: last, now: current.updatedAt) else { return }
         uploading = true
-        defer { uploading = false }
+        defer {
+            uploading = false
+            if forcePending {
+                forcePending = false
+                Task { await upload(client: client, force: true) }
+            }
+        }
         do {
             let key = try RelaySyncKey.current(for: deviceID)
             try await client.putReadings(RelayReadings.seal(current, key: key, macID: deviceID))

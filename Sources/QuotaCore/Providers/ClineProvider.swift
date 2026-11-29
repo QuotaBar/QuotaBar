@@ -51,7 +51,7 @@ public struct ClineProvider: QuotaProvider {
 
     public func fetch(config: ConfigStore) async throws -> UsageSnapshot {
         let pasted = config.credential(for: id)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let local = Self.localSignIn() {
+        if !ConfigStore.readsKeptKey(for: id), let local = Self.localSignIn() {
             do {
                 return try await Self.fetch(token: local.token)
             } catch ProviderError.unauthorized {

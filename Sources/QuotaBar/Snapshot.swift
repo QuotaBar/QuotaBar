@@ -1389,7 +1389,7 @@ enum Snapshot {
             return store
         }
         let visible = CommandLine.arguments.contains("--website-visible")
-        let requestedLanguage = L10n.override ?? .en
+        let requestedLanguage = L10n.override
         for (language, suffix) in [(L10n.Language.en, "en"), (.zhHans, "zh")] where !visible || language == requestedLanguage {
             L10n.override = language
             let store = sampleStore()

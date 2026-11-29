@@ -130,7 +130,7 @@ public enum ClaudeConsoleCredits {
         if let currency = root["currency"] as? String, currency.uppercased() != "USD" { return nil }
         var exponent = 2
         if let reported = ((root["balance"] as? [String: Any])?["credits"] as? [String: Any])?["exponent"] {
-            guard let value = integer(reported), (0...4).contains(value) else { return nil }
+            guard let value = ProviderJSON.integer(reported), (0...4).contains(value) else { return nil }
             exponent = value
         }
         let scale = pow(10, Double(exponent))
@@ -141,8 +141,8 @@ public enum ClaudeConsoleCredits {
             guard let list = value as? [[String: Any]] else { return nil }
             sawList = true
             for tranche in list {
-                guard let granted = integer(tranche["granted_amount_minor_units"]),
-                      let remaining = integer(tranche["remaining_amount_minor_units"]),
+                guard let granted = ProviderJSON.integer(tranche["granted_amount_minor_units"]),
+                      let remaining = ProviderJSON.integer(tranche["remaining_amount_minor_units"]),
                       granted > 0
                 else { continue }
                 let expires = Dates.parseISO(tranche["expires_at"] as? String)
@@ -156,7 +156,7 @@ public enum ClaudeConsoleCredits {
                     expiresAt: expires))
             }
         }
-        guard sawList || integer(root["amount"]) != nil else { return nil }
+        guard sawList || ProviderJSON.integer(root["amount"]) != nil else { return nil }
         return out
     }
 
@@ -174,12 +174,6 @@ public enum ClaudeConsoleCredits {
     }
 
     /// A JSON whole number, not a boolean.
-    private static func integer(_ value: Any?) -> Int? {
-        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
-        let double = number.doubleValue
-        guard double.isFinite, double == double.rounded(), abs(double) < 1e15 else { return nil }
-        return Int(double)
-    }
 
     // MARK: Reading
 

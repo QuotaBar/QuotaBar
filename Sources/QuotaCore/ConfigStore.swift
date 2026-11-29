@@ -487,6 +487,13 @@ public final class ConfigStore: @unchecked Sendable {
     /// key other than the card's is read, without touching the card's.
     @TaskLocal public static var credentialOverride: (provider: ProviderID, value: String)?
 
+    /// A read is for a kept key, not the card: a provider that would try
+    /// this Mac's own sign-in first must use the kept key alone, or every
+    /// kept key reads as the signed-in account.
+    public static func readsKeptKey(for id: ProviderID) -> Bool {
+        credentialOverride?.provider == id
+    }
+
     public func credential(for id: ProviderID) -> String? {
         if let override = Self.credentialOverride, override.provider == id { return override.value }
         while true {
@@ -597,15 +604,6 @@ public final class ConfigStore: @unchecked Sendable {
         lastCredentialError = nil
         mutate { $0.experience.keyAccounts[id.rawValue, default: []].append(account) }
         return account
-    }
-
-    public func renameKeyAccount(_ accountID: String, to label: String, for id: ProviderID) {
-        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        mutate { config in
-            guard let index = config.experience.keyAccounts[id.rawValue]?.firstIndex(where: { $0.id == accountID }) else { return }
-            config.experience.keyAccounts[id.rawValue]?[index].label = name
-        }
     }
 
     /// Forgets a kept key and its secret; the card goes back to the

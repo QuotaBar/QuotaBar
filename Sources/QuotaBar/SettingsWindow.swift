@@ -70,12 +70,6 @@ enum SettingsWindow {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    /// Older call sites asked for the front settings window to be brought
-    /// forward after SwiftUI created it. Same thing, now.
-    static func focus() {
-        open()
-    }
-
     private static func make(store: UsageStore) -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 840, height: 700),

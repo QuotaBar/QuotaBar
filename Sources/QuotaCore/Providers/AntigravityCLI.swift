@@ -27,24 +27,15 @@ enum AntigravityCLI {
     /// update anything. It takes only "true" here — "1" is ignored.
     static var environment: [String: String] { environment() }
 
-    /// Launched from the Dock or Finder, QuotaBar has no proxy variables in
-    /// its environment even when the Mac reaches Google only through a
-    /// proxy, and agy then sits out its whole timeout (codex-island #140).
-    /// A proxy already in the environment is left alone; otherwise the one
-    /// set in QuotaBar, else the static one macOS has configured, is handed
-    /// to agy as `HTTPS_PROXY`.
+    /// The proxy comes with every CLI QuotaBar runs (`ToolRunner`); spelled
+    /// out here too, so what agy is handed can be checked on its own.
     static func environment(
         inherited: [String: String] = ProcessInfo.processInfo.environment,
         configured: ProxySpec? = HTTP.configuredProxy,
         system: () -> String? = SystemProxy.https) -> [String: String]
     {
-        var out = ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"]
-        let present = ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"]
-            .contains { !(inherited[$0] ?? "").isEmpty }
-        guard !present, let proxy = configured?.url ?? system() else { return out }
-        out["HTTPS_PROXY"] = proxy
-        out["https_proxy"] = proxy
-        return out
+        ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"]
+            .merging(ToolRunner.proxyEnvironment(inherited: inherited, configured: configured, system: system)) { kept, _ in kept }
     }
 
     private static let cache = Cache()

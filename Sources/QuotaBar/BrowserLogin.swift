@@ -169,9 +169,11 @@ final class BrowserLogin: NSObject, WKNavigationDelegate, NSWindowDelegate {
 
     private func finish(with value: String) {
         finished = true
+        // A new credential is read by setCredential itself; a second read
+        // here went out beside it. The same one again is read once here.
+        let unchanged = ConfigStore.shared.ownCredential(for: id) == value.trimmingCharacters(in: .whitespacesAndNewlines)
         store?.setCredential(value, for: id)
-        store?.refreshConfigured()
-        store?.refresh(id)
+        if unchanged { store?.refresh(id) }
         close()
     }
 

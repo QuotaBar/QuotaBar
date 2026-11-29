@@ -533,7 +533,7 @@ enum ShareStudio {
 
     static func open(store: UsageStore) {
         MenuPanelController.shared.close()
-        Task { await store.updateArchive() }
+        Task { await store.refreshCostNow() }
         let window = self.window ?? {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 900, height: 720),

@@ -703,10 +703,13 @@ struct CountUpMoney: View {
             counting = false
             return
         }
-        began = Date()
+        let start = Date()
+        began = start
         counting = true
         Task {
             try? await Task.sleep(for: .seconds(Self.duration))
+            // A newer count started meanwhile owns the timeline.
+            guard began == start else { return }
             counting = false
         }
     }

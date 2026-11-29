@@ -671,13 +671,6 @@ struct IslandView: View {
         }
     }
 
-    /// Read per render rather than captured at construction: the app survives
-    /// the display arrangement changing under it, and the strip only exists on
-    /// a notched screen.
-    private var notchMetrics: IslandCoordinator.NotchMetrics? {
-        IslandCoordinator.notchMetrics()
-    }
-
     /// Flat against the screen's top edge, 14pt at the bottom corners — the
     /// notch's own curve, and codex-island's.
     private var silhouette: UnevenRoundedRectangle {
@@ -764,23 +757,6 @@ struct ResetBannerRow: View {
     }
 }
 
-/// Alert indicator dot for the compact pill.
-struct LiveDot: View {
-    let level: AlertLevel
-    var warn: Bool = false
-
-    var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 7, height: 7)
-            .help(warn ? L10n.t("A provider is not updating", "有服务商未能更新") : level.displayName)
-    }
-
-    private var color: Color {
-        if let hex = level.hex { return Color(hex: hex) }
-        return warn ? .orange : Design.accent
-    }
-}
 
 // MARK: - Notch strip
 
@@ -945,6 +921,12 @@ struct NotchSlot: View {
                 // Raw brand colour: every accent is required to clear 4.5:1 on
                 // black, asserted in ProviderRegistryTests.
                 .foregroundStyle(Color(hex: id.accentHex))
+        } else if let id, let balance = store.balanceFigure(for: id) {
+            // A prepaid provider: its balance is the reading, as in the
+            // two- and three-slot strip.
+            Text(balance)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Color(hex: id.accentHex))
         } else {
             Text("—")
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -1068,6 +1050,9 @@ final class IslandHostingView<Content: View>: NSHostingView<Content> {
 
     override func scrollWheel(with event: NSEvent) {
         guard let coordinator, coordinator.expanded else { return super.scrollWheel(with: event) }
+        // The glide after a swipe is not a swipe: counted, one flick turned
+        // two pages.
+        guard event.momentumPhase.isEmpty else { return }
         let horizontal = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : (event.modifierFlags.contains(.shift) ? event.scrollingDeltaY : 0)
         switch event.phase {
         case .began: swipeX = 0

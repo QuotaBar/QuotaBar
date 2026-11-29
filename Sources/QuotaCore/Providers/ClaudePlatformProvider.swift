@@ -42,6 +42,8 @@ public struct ClaudePlatformProvider: QuotaProvider {
             snapshot.source = L10n.t("Cookie", "Cookie")
             return snapshot
         }
+        // A kept key that is not a sign-in must not read as the browser's.
+        if ConfigStore.readsKeptKey(for: id) { throw ProviderError.notConfigured(hint: id.credentialHint ?? id.setupHint) }
         let sources = ClaudeWebSession.sources(.console)
         guard !sources.isEmpty else { throw ProviderError.notConfigured(hint: id.setupHint) }
         var refused = false, rejected = false
@@ -137,7 +139,7 @@ public struct ClaudePlatformProvider: QuotaProvider {
     public static func parse(credits: Data, spend: Data? = nil, organization: String? = nil, now: Date = .now) throws -> UsageSnapshot {
         guard let root = ProviderJSON.object(credits) as? [String: Any],
               let scale = scale(root),
-              let total = integer(root["amount"]),
+              let total = ProviderJSON.integer(root["amount"]),
               let grants = ClaudeConsoleCredits.grants(credits, now: now)
         else { throw ProviderError.badResponse }
         let balance = Double(max(total, 0)) / scale
@@ -214,7 +216,7 @@ public struct ClaudePlatformProvider: QuotaProvider {
 
     static func monthSpend(_ data: Data, scale: Double) -> (amount: Double, resetsAt: Date?)? {
         guard let root = ProviderJSON.object(data) as? [String: Any],
-              let amount = integer(root["amount"]), amount >= 0
+              let amount = ProviderJSON.integer(root["amount"]), amount >= 0
         else { return nil }
         return (Double(amount) / scale, Dates.parseISO(root["resets_at"] as? String))
     }
@@ -227,17 +229,11 @@ public struct ClaudePlatformProvider: QuotaProvider {
         if let reported = ((root["balance"] as? [String: Any])?["credits"] as? [String: Any])?["exponent"],
            !(reported is NSNull)
         {
-            guard let value = integer(reported), (0...4).contains(value) else { return nil }
+            guard let value = ProviderJSON.integer(reported), (0...4).contains(value) else { return nil }
             exponent = value
         }
         return pow(10, Double(exponent))
     }
 
     /// A JSON whole number, not a boolean.
-    private static func integer(_ value: Any?) -> Int? {
-        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
-        let double = number.doubleValue
-        guard double.isFinite, double == double.rounded(), abs(double) < 1e15 else { return nil }
-        return Int(double)
-    }
 }

@@ -923,6 +923,10 @@ struct EdgeDockView: View {
 
     private func play(_ banner: ResetBanner) {
         resetTask?.cancel()
+        // A reset arriving while another plays: the one cut short would
+        // otherwise keep its ring on the figure it was showing.
+        ringOverride.removeAll()
+        playing = nil
         let id = banner.provider
         ringOverride[id] = banner.usedBefore
         // Scrolled out of sight, the ring that reset is brought into view

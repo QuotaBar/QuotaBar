@@ -207,10 +207,7 @@ struct KeyAccountsSettings: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
-                    Button(L10n.t("Remove", "删除")) {
-                        keys.remove(account.id, for: id)
-                        if account.id == active { store.switchAccount(id, showing: nil) }
-                    }
+                    Button(L10n.t("Remove", "删除")) { store.removeKey(account.id, for: id) }
                     .glassAction()
                 }
             }

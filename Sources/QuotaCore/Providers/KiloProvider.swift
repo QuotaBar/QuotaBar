@@ -44,7 +44,7 @@ public struct KiloProvider: QuotaProvider {
 
     public func fetch(config: ConfigStore) async throws -> UsageSnapshot {
         let pasted = config.credential(for: id)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let token = Self.cliToken() {
+        if !ConfigStore.readsKeptKey(for: id), let token = Self.cliToken() {
             do {
                 return try await Self.fetch(token: token)
             } catch ProviderError.unauthorized {

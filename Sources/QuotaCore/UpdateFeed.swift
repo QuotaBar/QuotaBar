@@ -83,7 +83,6 @@ public enum UpdateFeed: Sendable, Equatable {
         // same releases.
         guard case let .github(repo) = self else { return false }
         return ["QuotaBar/QuotaBar", "gentpan/QuotaBar"].contains { repo.caseInsensitiveCompare($0) == .orderedSame }
-        return false
     }
 
     var requestURL: URL {

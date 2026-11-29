@@ -95,7 +95,6 @@ final class UsageStore: ObservableObject {
     /// someone who never looks at the grid should not pay for it — and then
     /// kept fresh on the refresh cycle alongside the spend summary.
     @Published var ledger: UsageLedger = .empty
-    @Published var isComputingLedger = false
     /// How far an update has got. Checked once per launch — often enough for
     /// a tool people leave running, and it avoids hammering an unauthenticated
     /// API that rate-limits by IP.
@@ -159,7 +158,6 @@ final class UsageStore: ObservableObject {
     @Published var archive: UsageArchive = UsageArchiveStore.shared.current
     /// The same tokens by project, from the project archive.
     @Published var projectArchive: ProjectArchive = UsageArchiveStore.shared.projects.current
-    @Published var isUpdatingArchive = false
     /// When the next automatic refresh is due, for the panel footer.
     @Published var nextRefreshAt = Date().addingTimeInterval(300)
     /// When a refresh last finished — the footer says "just updated" for a
@@ -1094,13 +1092,11 @@ final class UsageStore: ObservableObject {
 
     func setIslandPin(_ id: ProviderID?) {
         config.islandPin = id
-        objectWillChange.send()
         islandRevision &+= 1
     }
 
     func setDockPin(_ id: ProviderID?) {
         config.dockPin = id
-        objectWillChange.send()
         dockRevision &+= 1
     }
 
@@ -1122,7 +1118,6 @@ final class UsageStore: ObservableObject {
                 updateDeskCard(card.id) { $0.provider = nil }
             }
         }
-        objectWillChange.send()
         widgetRevision &+= 1
     }
 
@@ -1139,7 +1134,6 @@ final class UsageStore: ObservableObject {
     /// widget goes to the same screen at its stored fractions.
     func setDisplayScreen(_ id: String?) {
         config.displayScreen = id
-        objectWillChange.send()
         dockRevision &+= 1
         islandRevision &+= 1
         widgetRevision &+= 1
@@ -1151,7 +1145,6 @@ final class UsageStore: ObservableObject {
 
     func setIslandSlots(_ slots: Int) {
         config.islandSlots = slots
-        objectWillChange.send()
         islandRevision &+= 1
     }
 
@@ -1163,13 +1156,11 @@ final class UsageStore: ObservableObject {
 
     func setDockEdge(_ edge: DockEdge) {
         config.dockEdge = edge
-        objectWillChange.send()
         dockRevision &+= 1
     }
 
     func setDockAlwaysVisible(_ on: Bool) {
         config.dockAlwaysVisible = on
-        objectWillChange.send()
         dockRevision &+= 1
     }
     func refreshCost() {
@@ -1187,8 +1178,6 @@ final class UsageStore: ObservableObject {
     func refreshCostNow() async {
         guard !isComputingCost else { return }
         isComputingCost = true
-        isComputingLedger = true
-        isUpdatingArchive = true
         // Refresh published model prices before scanning, so a newly released
         // model is not priced through a stale prefix guess.
         await PricingCatalog.shared.refreshIfNeeded()
@@ -1197,8 +1186,6 @@ final class UsageStore: ObservableObject {
         }.value
         applyArchive(updated)
         isComputingCost = false
-        isComputingLedger = false
-        isUpdatingArchive = false
     }
 
     /// Everything local-log shaped, re-derived from the archive.

@@ -39,6 +39,9 @@ final class CloudSyncCenter: ObservableObject {
     private var enabled = false
     private var last: (signature: CloudReadings.Signature, at: Date)?
     private var writing = false
+    /// A forced write (the phone's "refresh now", the Settings button)
+    /// that came while another was out: it goes once that one is back.
+    private var forcePending = false
     private var heartbeatTask: Task<Void, Never>?
     private var requestTask: Task<Void, Never>?
     /// What a phone's request runs: the store's refresh of everything.
@@ -151,7 +154,11 @@ final class CloudSyncCenter: ObservableObject {
     }
 
     private func writeIfDue(force: Bool = false) {
-        guard enabled, let cloud, let readings, !writing else { return }
+        if writing {
+            if force { forcePending = true }
+            return
+        }
+        guard enabled, let cloud, let readings else { return }
         let current = readings()
         let signature = current.signature
         guard force || CloudSyncPolicy.shouldWrite(current: signature, last: last, now: current.updatedAt) else { return }
@@ -173,6 +180,10 @@ final class CloudSyncCenter: ObservableObject {
                 CloudSyncLog.note("write failed: \(error)")
             }
             writing = false
+            if forcePending {
+                forcePending = false
+                writeIfDue(force: true)
+            }
         }
     }
 }

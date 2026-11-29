@@ -14,7 +14,29 @@ enum ProviderJSON {
         try? JSONSerialization.jsonObject(with: data)
     }
 
-    static func dictionary(_ value: Any?) -> [String: Any]? { value as? [String: Any] }
+    /// A finite number, from a JSON number or a numeric string. Not a JSON
+    /// true or false — those are NSNumbers too — and not "inf" or "nan",
+    /// which `Int(_:)` would trap on further down.
+    static func number(_ value: Any?) -> Double? {
+        let parsed: Double?
+        switch value {
+        case let number as NSNumber:
+            guard CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+            parsed = number.doubleValue
+        case let string as String: parsed = Double(string.trimmingCharacters(in: .whitespaces))
+        default: parsed = nil
+        }
+        return parsed.flatMap { $0.isFinite ? $0 : nil }
+    }
+
+    /// A whole JSON number — not a string, a boolean or a fraction.
+    static func integer(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let double = number.doubleValue
+        guard double.isFinite, double == double.rounded(), abs(double) < 1e15 else { return nil }
+        return Int(double)
+    }
+
 
     static func string(_ value: Any?) -> String? {
         switch value {
@@ -59,6 +81,23 @@ enum ToolRunner {
         return searchPaths.map { "\($0)/\(name)" }.first { fm.isExecutableFile(atPath: $0) }
     }
 
+    /// Launched from the Dock or Finder, QuotaBar has no proxy variables in
+    /// its environment even when the Mac reaches the internet only through a
+    /// proxy, and a CLI asked for a quota then sits out its whole timeout
+    /// (codex-island #140, for agy). A proxy already in the environment is
+    /// left alone; otherwise the one set in QuotaBar, else the fixed one
+    /// macOS is configured with, is handed over as `HTTPS_PROXY`.
+    static func proxyEnvironment(
+        inherited: [String: String] = ProcessInfo.processInfo.environment,
+        configured: ProxySpec? = HTTP.configuredProxy,
+        system: () -> String? = SystemProxy.https) -> [String: String]
+    {
+        let present = ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"]
+            .contains { !(inherited[$0] ?? "").isEmpty }
+        guard !present, let proxy = configured?.url ?? system() else { return [:] }
+        return ["HTTPS_PROXY": proxy, "https_proxy": proxy]
+    }
+
     static func run(
         _ path: String, _ arguments: [String], timeout: TimeInterval = 20, in directory: URL? = nil,
         environment overrides: [String: String] = [:]) -> (status: Int32, output: Data)?
@@ -70,6 +109,7 @@ enum ToolRunner {
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = (searchPaths + [environment["PATH"] ?? ""]).joined(separator: ":")
         environment["NO_COLOR"] = "1"
+        environment.merge(proxyEnvironment(inherited: environment)) { current, _ in current }
         environment.merge(overrides) { _, override in override }
         process.environment = environment
         let stdout = Pipe()

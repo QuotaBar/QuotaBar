@@ -761,8 +761,9 @@ public final class MiniMaxCodeRenewal: @unchecked Sendable {
     }
 
     static func formEncode(_ value: String) -> String {
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-._*")
+        // ASCII only: `.alphanumerics` holds é and every other letter,
+        // which then went out unescaped.
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._*")
         return (value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value).replacingOccurrences(of: "%20", with: "+")
     }
 }

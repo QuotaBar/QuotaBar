@@ -70,6 +70,8 @@ final class ClaudeSignInsModel: ObservableObject {
             id: previous, identity: card ?? identities[previous],
             plan: previousSnapshot?.planName, snapshot: previousSnapshot)
         generation += 1
+        // The read this discards is not a read: the next one may go at once.
+        readAt = .distantPast
         card = identities[service]
         allReadings[previous] = outgoing
         others = ClaudeSignIns.afterSwitch(others, to: service, from: outgoing, card: card)
@@ -223,9 +225,4 @@ final class ClaudeSignInsModel: ObservableObject {
         return L10n.t("Organization \(number)", "组织 \(number)")
     }
 
-    /// The email under an organization's name, when it adds something.
-    func detail(_ identity: ClaudeProvider.Identity?, masked: Bool) -> String? {
-        guard !masked, identity?.organization != nil else { return nil }
-        return identity?.email
-    }
 }
