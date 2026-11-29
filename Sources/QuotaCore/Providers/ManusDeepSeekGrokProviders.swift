@@ -776,6 +776,18 @@ public enum ProviderRegistry {
         case .qoder: QoderProvider()
         case .windsurf: WindsurfProvider()
         case .kiro: KiroProvider()
+        case .claudePlatform: ClaudePlatformProvider()
+        case .openai: OpenAIAPIProvider()
+        case .trae: TraeCNProvider()
+        case .siliconflow: SiliconFlowProvider()
+        case .cline: ClineProvider()
+        case .kilo: KiloProvider()
+        case .zed: ZedProvider()
+        case .warp: WarpProvider()
+        case .jetbrains: JetBrainsProvider()
+        case .augment: AugmentProvider()
+        case .amp: AmpProvider()
+        case .factory: FactoryProvider()
         }
     }
 

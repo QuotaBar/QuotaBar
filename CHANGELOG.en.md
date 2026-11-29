@@ -12,6 +12,10 @@ Server moves, the website, and build or release scripts don't change the app its
 - The notch island can rest as just the marks either side of the notch, sliding the percentage and reset time out while the pointer is on it: Settings → Notch island → "Icons only, figures on hover". Figures stay on show by default.
 - The open island has a second layout, CodexIsland: 800pt wide, providers named either side of the notch, the two halves split by a fine line, larger tiles and figures. Switch it under Settings → Notch island → Panel; Classic stays the default.
 
+- Twelve more providers, each marked Experimental until a live account confirms it: Claude Platform (the Claude Console's API balance, its grants and this month's spend), OpenAI API (the organization's balance; with an Admin key, spend, requests and tokens too), Trae CN, SiliconFlow, Cline, Kilo Code, Zed, Warp, JetBrains AI, Augment, Amp and Factory Droid. Those that can read a sign-in on this Mac (Trae, Cline, Kilo, Zed, JetBrains, Augment, Amp, Droid) need nothing pasted.
+- A provider read by key or cookie can keep several keys — a company key and a personal one: add and name them under Settings → Providers → More keys. The card's arrow lists what each has left, and Use has the card read that one.
+- Four accounts or keys and more become a compact list: the one in use as before, every other one a line, the closest to its limit first, red under 10% left and amber under 50%, a star on the one with the most left; more than one with plenty left fold into a line until clicked. Codex's kept accounts do the same.
+
 #### Changed
 
 - The island opens and closes more slowly, as CodexIsland does: a softer start, settled in about half a second, with the panel's content fading in once the shape is mostly open.

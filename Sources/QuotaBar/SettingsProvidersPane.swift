@@ -322,7 +322,7 @@ private struct CredentialEditor: View {
         self.store = store
         self.id = id
         _testPhase = testPhase
-        let value = ConfigStore.shared.credential(for: id) ?? ""
+        let value = ConfigStore.shared.ownCredential(for: id) ?? ""
         _credential = State(initialValue: value)
         _saved = State(initialValue: value)
     }
@@ -402,6 +402,12 @@ private struct CredentialEditor: View {
                 }
             }
 
+            if isManual {
+                SettingRow(L10n.t("More keys", "更多 Key")) {
+                    KeyAccountsSettings(store: store, keys: store.keyAccounts, id: id)
+                }
+            }
+
             // Which of several ways in the next refresh takes, and for which
             // edition — only for providers that have more than one.
             if let source = store.sourceInfo[id] {
@@ -477,6 +483,9 @@ private struct CredentialEditor: View {
                     }
                     if id == .cursor, store.needsKeychainAuthorization(.cursor) {
                         Text(LocalCredentials.cursorAuthorizationHint)
+                    }
+                    if id == .zed, store.needsKeychainAuthorization(.zed) {
+                        Text(ZedProvider.authorizationHint)
                     }
                 }
                 .font(.system(size: 11))
@@ -581,14 +590,14 @@ private struct CredentialEditor: View {
 
     private func save() {
         store.setCredential(credential, for: id)
-        saved = ConfigStore.shared.credential(for: id) ?? ""
+        saved = ConfigStore.shared.ownCredential(for: id) ?? ""
         credential = saved
         testPhase = .idle
     }
 
     private func clear() {
         store.setCredential("", for: id)
-        saved = ConfigStore.shared.credential(for: id) ?? ""
+        saved = ConfigStore.shared.ownCredential(for: id) ?? ""
         credential = saved
         testPhase = .idle
     }

@@ -291,6 +291,18 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     case qoder
     case windsurf
     case kiro
+    case claudePlatform = "claude-platform"
+    case openai
+    case trae
+    case siliconflow
+    case cline
+    case kilo
+    case zed
+    case warp
+    case jetbrains
+    case augment
+    case amp
+    case factory
 
     public var id: String { rawValue }
 
@@ -309,6 +321,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     public var isExperimental: Bool {
         switch self {
         case .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .windsurf, .kiro: true
+        case .claudePlatform, .openai, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory: true
         default: false
         }
     }
@@ -337,6 +350,18 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .qoder: "Qoder"
         case .windsurf: "Windsurf"
         case .kiro: "Kiro"
+        case .claudePlatform: "Claude Platform"
+        case .openai: "OpenAI API"
+        case .trae: L10n.t("Trae CN", "Trae 国内版")
+        case .siliconflow: L10n.t("SiliconFlow", "硅基流动")
+        case .cline: "Cline"
+        case .kilo: "Kilo Code"
+        case .zed: "Zed"
+        case .warp: "Warp"
+        case .jetbrains: "JetBrains AI"
+        case .augment: "Augment"
+        case .amp: "Amp"
+        case .factory: "Factory Droid"
         }
     }
 
@@ -366,6 +391,18 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .qoder: "q.circle"
         case .windsurf: "wind"
         case .kiro: "k.circle"
+        case .claudePlatform: "creditcard"
+        case .openai: "dollarsign.circle"
+        case .trae: "t.square"
+        case .siliconflow: "s.circle"
+        case .cline: "sparkles.rectangle.stack"
+        case .kilo: "k.square"
+        case .zed: "chevron.left.forwardslash.chevron.right"
+        case .warp: "terminal.fill"
+        case .jetbrains: "brain"
+        case .augment: "a.circle"
+        case .amp: "bolt.circle"
+        case .factory: "gearshape.2"
         }
     }
 
@@ -393,6 +430,18 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .qoder: "34D399"
         case .windsurf: "4FE3B8"
         case .kiro: "B08CFF"
+        case .claudePlatform: "CC7C5E"
+        case .openai: "10A37F"
+        case .trae: "4D7CFE"
+        case .siliconflow: "9B6BFF"
+        case .cline: "5487C8"
+        case .kilo: "F27027"
+        case .zed: "409CFF"
+        case .warp: "C7AEFF"
+        case .jetbrains: "FF3399"
+        case .augment: "1AA049"
+        case .amp: "F34E3F"
+        case .factory: "FF6B35"
         }
     }
 
@@ -420,6 +469,18 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .qoder: URL(string: "https://qoder.com/account/usage")
         case .windsurf: URL(string: "https://windsurf.com/subscription/usage")
         case .kiro: URL(string: "https://app.kiro.dev/account/usage")
+        case .claudePlatform: URL(string: "https://platform.claude.com/settings/billing")
+        case .openai: URL(string: "https://platform.openai.com/usage")
+        case .trae: URL(string: "https://www.trae.cn/dashboard#usage")
+        case .siliconflow: URL(string: "https://cloud.siliconflow.cn/me/expensebill")
+        case .cline: URL(string: "https://app.cline.bot/dashboard/subscription?personal=true")
+        case .kilo: URL(string: "https://app.kilo.ai/usage")
+        case .zed: URL(string: "https://zed.dev/account")
+        case .warp: URL(string: "https://app.warp.dev/settings/billing")
+        case .jetbrains: URL(string: "https://account.jetbrains.com/licenses")
+        case .augment: URL(string: "https://app.augmentcode.com/account/subscription")
+        case .amp: URL(string: "https://ampcode.com/settings")
+        case .factory: URL(string: "https://app.factory.ai/settings/billing")
         }
     }
 
@@ -484,7 +545,29 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
             return L10n.t(
                 "Automatic if the Qoder app is signed in; Qoder need not be open. Or paste a full Cookie header from qoder.com, signed in.",
                 "已登录 Qoder 应用时自动读取，不需要打开 Qoder。或粘贴 qoder.com 登录后的完整 Cookie 头。")
-        case .volcengine, .windsurf, .kiro:
+        case .claudePlatform:
+            return L10n.t("Optional; otherwise the platform.claude.com sign-in in Chrome, Edge, Brave, Arc, Firefox or Safari is read. Or paste a Cookie header from platform.claude.com containing sessionKey (DevTools → Network → any request → Cookie).", "可选；留空则读取 Chrome、Edge、Brave、Arc、Firefox 或 Safari 里 platform.claude.com 的登录。也可以粘贴 platform.claude.com 含 sessionKey 的 Cookie 头（开发者工具 → 网络 → 任一请求 → Cookie）。")
+        case .openai:
+            return L10n.t("Optional; otherwise the Codex card's OpenAI API key, OPENAI_ADMIN_KEY or OPENAI_API_KEY found on this Mac is used. An organization Admin key (platform.openai.com → Settings → Admin keys, sk-admin-…) shows spend, requests and tokens; an ordinary key shows the credit balance at most.", "可选；留空则使用 Codex 卡片设置的 OpenAI API Key，或本机找到的 OPENAI_ADMIN_KEY / OPENAI_API_KEY。组织的 Admin Key（platform.openai.com → Settings → Admin keys，sk-admin-…）能看到花费、请求数和 token 数；普通 Key 最多只能看到额度余额。")
+        case .trae:
+            return L10n.t("Automatic if the Trae CN app is signed in; Trae CN need not be open. Or paste a full Cookie header from trae.cn, signed in.", "已登录 Trae 国内版应用时自动读取，不需要打开 Trae。或粘贴 trae.cn 登录后的完整 Cookie 头。")
+        case .siliconflow:
+            return L10n.t("Cookie header from cloud.siliconflow.cn, signed in, for a China account's balance; or an API key (sk-…) for an international account.", "国内版账号粘贴 cloud.siliconflow.cn 登录后的 Cookie 头读取余额；国际版账号填 API Key（sk-…）。")
+        case .cline:
+            return L10n.t("Automatic if Cline is signed in (`cline auth`, or the Cline extension). Otherwise paste a Cline API key (app.cline.bot → API keys).", "已登录 Cline（`cline auth` 或 Cline 扩展）时自动读取；否则粘贴 Cline API Key（app.cline.bot → API keys）。")
+        case .kilo:
+            return L10n.t("Automatic if the Kilo CLI is signed in (`kilo auth login`). Otherwise paste a Kilo API key (app.kilo.ai → Profile → API key).", "已登录 Kilo CLI（`kilo auth login`）时自动读取；否则粘贴 Kilo API Key（app.kilo.ai → Profile → API key）。")
+        case .zed:
+            return L10n.t("Automatic if the Zed editor is signed in (macOS asks once before QuotaBar may read Zed's keychain item). Otherwise paste the Cookie header from zed.dev, signed in; that also shows token spend.", "已登录 Zed 编辑器时自动读取（macOS 会询问一次是否允许读取 Zed 的钥匙串项）。否则粘贴 zed.dev 登录后的 Cookie 头，这样还能显示 Token 花费。")
+        case .warp:
+            return L10n.t("Warp API key (Warp → Settings → Platform → API Keys).", "Warp API Key（Warp → 设置 → Platform → API Keys）。")
+        case .augment:
+            return L10n.t("Automatic if the Auggie CLI is signed in (`auggie login`). Or paste a full Cookie header from app.augmentcode.com, signed in; something pasted is used first.", "已登录 Auggie CLI（`auggie login`）时自动读取。或粘贴 app.augmentcode.com 登录后的完整 Cookie 头；粘贴的凭据优先使用。")
+        case .amp:
+            return L10n.t("Automatic if the Amp CLI is signed in. Or paste an access token (ampcode.com → Settings), or a Cookie header from ampcode.com containing session; something pasted is used first.", "已登录 Amp CLI 时自动读取。或粘贴访问令牌（ampcode.com → Settings），或粘贴 ampcode.com 含 session 的 Cookie 头；粘贴的凭据优先使用。")
+        case .factory:
+            return L10n.t("Automatic if FACTORY_API_KEY is set in ~/.factory/.env. Or paste a Factory API key (app.factory.ai → Settings → API Keys), or a Cookie or Authorization header from app.factory.ai; something pasted is used first.", "~/.factory/.env 里设有 FACTORY_API_KEY 时自动读取。或粘贴 Factory API Key（app.factory.ai → Settings → API Keys），或 app.factory.ai 的 Cookie 头或 Authorization 头；粘贴的凭据优先使用。")
+        case .volcengine, .windsurf, .kiro, .jetbrains:
             return nil
         }
     }
@@ -520,6 +603,16 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .qoder: return L10n.t(
             "Open the Qoder app and sign in once; its sign-in is read, so Qoder need not stay open. Or paste a qoder.com Cookie in Settings.",
             "打开 Qoder 应用并登录一次，会读取它保存的登录，不需要一直开着 Qoder。或在设置里粘贴 qoder.com 的 Cookie。")
+        case .claudePlatform: return L10n.t("Sign in at platform.claude.com in a browser, or paste its Cookie header in Settings. Shows the Console's API credit balance, its grants and this month's spend; the Claude plan's limits stay on the Claude card.", "在浏览器里登录 platform.claude.com，或在设置里粘贴它的 Cookie 头。显示 Claude Console 的 API 额度余额、各项额度和本月花费；Claude 订阅的限额仍在 Claude 卡片上。")
+        case .openai: return L10n.t("Paste an OpenAI organization Admin key in Settings, or set OPENAI_ADMIN_KEY. This is the API organization's balance and spend; ChatGPT and Codex limits stay on the Codex card.", "在设置里粘贴 OpenAI 组织的 Admin Key，或设置 OPENAI_ADMIN_KEY。这里显示 API 组织的余额和花费；ChatGPT 和 Codex 的限额仍在 Codex 卡片上。")
+        case .trae: return L10n.t("Open the Trae CN app and sign in once; its sign-in is read, so Trae CN need not stay open. Or paste a trae.cn Cookie in Settings.", "打开 Trae 国内版应用并登录一次，会读取它保存的登录，不需要一直开着。或在设置里粘贴 trae.cn 的 Cookie。")
+        case .cline: return L10n.t("Sign in to Cline (`cline auth`), or paste a Cline API key in Settings. Shows ClinePass limits.", "登录 Cline（`cline auth`），或在设置里粘贴 Cline API Key。显示 ClinePass 的额度。")
+        case .kilo: return L10n.t("Sign in with the Kilo CLI (`kilo auth login`), or paste a Kilo API key in Settings.", "用 Kilo CLI 登录（`kilo auth login`），或在设置里粘贴 Kilo API Key。")
+        case .zed: return L10n.t("Sign in to the Zed editor once, then allow keychain access in Settings. Or paste a zed.dev Cookie in Settings.", "先在 Zed 编辑器里登录一次，再在设置里授权钥匙串访问。或在设置里粘贴 zed.dev 的 Cookie。")
+        case .jetbrains: return L10n.t("Open a JetBrains IDE with AI Assistant (or Junie) and sign in once; the quota it saves on this Mac is read, so the IDE need not be open.", "打开装有 AI Assistant（或 Junie）的 JetBrains IDE 并登录一次，会读取它在本机保存的额度，不需要一直开着 IDE。")
+        case .augment: return L10n.t("Install the Auggie CLI and run `auggie login`, or paste an app.augmentcode.com Cookie in Settings.", "安装 Auggie CLI 并运行 `auggie login` 登录，或在设置里粘贴 app.augmentcode.com 的 Cookie。")
+        case .amp: return L10n.t("Install the Amp CLI and sign in, or paste an Amp access token in Settings.", "安装 Amp CLI 并登录，或在设置里粘贴 Amp 访问令牌。")
+        case .factory: return L10n.t("Paste a Factory API key in Settings, or put FACTORY_API_KEY=… in ~/.factory/.env.", "在设置里粘贴 Factory API Key，或在 ~/.factory/.env 里写入 FACTORY_API_KEY=…。")
         default: return credentialHint ?? ""
         }
     }

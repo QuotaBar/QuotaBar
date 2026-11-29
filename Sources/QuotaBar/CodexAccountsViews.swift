@@ -24,8 +24,23 @@ struct CodexAccountsSection: View {
                 if let active = activeAccount {
                     row(active, active: true)
                 }
-                ForEach(accounts.others) { account in
-                    row(account, active: false)
+                if accounts.saved.count >= RankedAccountsList.compactFrom {
+                    // Four and more: a line each, ranked by what is left.
+                    RankedAccountsList(
+                        store: store,
+                        accounts: accounts.others.map { account in
+                            RankedAccount(
+                                id: account.id,
+                                label: accounts.label(account, masked: store.hidesAccount(forExport: forExport)),
+                                snapshot: accounts.readings[account.id]?.snapshot,
+                                error: accounts.readings[account.id]?.error)
+                        },
+                        accent: Color(hex: ProviderID.codex.accentHex),
+                        forExport: forExport) { store.switchCodexAccount($0) }
+                } else {
+                    ForEach(accounts.others) { account in
+                        row(account, active: false)
+                    }
                 }
             }
             .task { if !forExport { await accounts.reload() } }

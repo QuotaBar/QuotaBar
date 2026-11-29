@@ -111,8 +111,8 @@ Latest release **0.6.5** (2026-11-28) · [full changelog](CHANGELOG.en.md)
 
 QuotaBar reads each service from a sign-in you already have and shows what matters: the plan, how much of each window is used, when it resets, and the estimated spend — all read and worked out on your Mac.
 
-- **Signed-in CLIs and apps are read on their own**, with nothing to paste: Codex, Claude, Cursor, Grok, Antigravity, OpenCode Go, Kimi Code, z.ai (via ZCode), MiniMax (via MiniMax Code), Qoder, GitHub Copilot, Windsurf and Kiro. A few sign-ins — Qoder's and Grok Bot's — are encrypted with a key macOS asks about once; press **Allow keychain access** and choose Always Allow.
-- **Paste a key or cookie** for a service with no local sign-in: DeepSeek, OpenRouter, Manus, Qwen, Alibaba, Volcengine, Zhipu GLM and Xiaomi MiMo.
+- **Signed-in CLIs and apps are read on their own**, with nothing to paste: Codex, Claude, Cursor, Grok, Antigravity, OpenCode Go, Kimi Code, z.ai (via ZCode), MiniMax (via MiniMax Code), Qoder, GitHub Copilot, Windsurf, Kiro, Trae CN, Cline, Kilo Code, Zed, JetBrains AI, Augment, Amp and Factory Droid. A few sign-ins — Qoder's and Grok Bot's — are encrypted with a key macOS asks about once; press **Allow keychain access** and choose Always Allow.
+- **Paste a key or cookie** for a service with no local sign-in: DeepSeek, OpenRouter, Manus, Qwen, Alibaba, Volcengine, Zhipu GLM, Xiaomi MiMo, SiliconFlow, Warp, Claude Platform and OpenAI API. A provider read by key or cookie can keep several — a company key and a personal one — and its card switches between them.
 
 Services marked *experimental* are built from the providers' own consoles and CLIs and not yet checked against a live account; Settings labels them.
 

@@ -483,7 +483,12 @@ public final class ConfigStore: @unchecked Sendable {
 
     // MARK: Credentials (keychain-backed)
 
+    /// A credential a read is to use in place of the stored one: how a kept
+    /// key other than the card's is read, without touching the card's.
+    @TaskLocal public static var credentialOverride: (provider: ProviderID, value: String)?
+
     public func credential(for id: ProviderID) -> String? {
+        if let override = Self.credentialOverride, override.provider == id { return override.value }
         while true {
             lock.lock()
             if let cached = credentialCache[id] {
@@ -493,7 +498,7 @@ public final class ConfigStore: @unchecked Sendable {
             let generation = credentialCacheGeneration
             lock.unlock()
 
-            let read = credentials.read(account: id.rawValue)?
+            let read = credentials.read(account: activeKeychainAccount(for: id))?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let value = (read?.isEmpty == false) ? read : nil
 
@@ -524,11 +529,109 @@ public final class ConfigStore: @unchecked Sendable {
                 : L10n.t("Could not save the credential to the keychain.", "无法将该凭据写入钥匙串。")
         }
         guard saved else { return false }
+        // Saved as the provider's own: what the card reads only while no
+        // kept key is chosen in its place.
+        let own = activeKeyAccountID(for: id) == nil
         lock.lock()
         credentialCacheGeneration &+= 1
-        credentialCache.updateValue(trimmed.isEmpty ? nil : trimmed, forKey: id)
+        if own {
+            credentialCache.updateValue(trimmed.isEmpty ? nil : trimmed, forKey: id)
+        } else {
+            credentialCache[id] = nil
+        }
         lock.unlock()
         return true
+    }
+
+    /// The provider's own credential, whichever key the card reads: what
+    /// Settings' field shows and saves.
+    public func ownCredential(for id: ProviderID) -> String? {
+        guard activeKeyAccountID(for: id) != nil else { return credential(for: id) }
+        let read = credentials.read(account: id.rawValue)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return read?.isEmpty == false ? read : nil
+    }
+
+    // MARK: Kept keys
+
+    /// The keychain item the card reads: a kept key when one is chosen and
+    /// still kept, else the provider's own.
+    private func activeKeychainAccount(for id: ProviderID) -> String {
+        lock.lock(); defer { lock.unlock() }
+        let experience = config.experience
+        guard let chosen = experience.activeKeyAccounts[id.rawValue],
+              let account = experience.keyAccounts[id.rawValue]?.first(where: { $0.id == chosen })
+        else { return id.rawValue }
+        return account.keychainAccount(for: id)
+    }
+
+    public func keyAccounts(for id: ProviderID) -> [KeyAccount] {
+        lock.lock(); defer { lock.unlock() }
+        return config.experience.keyAccounts[id.rawValue] ?? []
+    }
+
+    /// The kept key the card reads, or nil for the provider's own.
+    public func activeKeyAccountID(for id: ProviderID) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        let chosen = config.experience.activeKeyAccounts[id.rawValue]
+        return config.experience.keyAccounts[id.rawValue]?.contains { $0.id == chosen } == true ? chosen : nil
+    }
+
+    /// A kept key's secret, read for its own line under the card.
+    public func secret(of account: KeyAccount, for id: ProviderID) -> String? {
+        let read = credentials.read(account: account.keychainAccount(for: id))?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return read?.isEmpty == false ? read : nil
+    }
+
+    /// Keeps another key for a provider. False when the keychain refused it.
+    @discardableResult
+    public func addKeyAccount(label: String, secret: String, for id: ProviderID) -> KeyAccount? {
+        let value = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let count = keyAccounts(for: id).count
+        let account = KeyAccount(label: name.isEmpty ? L10n.t("Key \(count + 2)", "Key \(count + 2)") : name)
+        guard credentials.write(value, account: account.keychainAccount(for: id)) else {
+            lastCredentialError = L10n.t("Could not save the credential to the keychain.", "无法将该凭据写入钥匙串。")
+            return nil
+        }
+        lastCredentialError = nil
+        mutate { $0.experience.keyAccounts[id.rawValue, default: []].append(account) }
+        return account
+    }
+
+    public func renameKeyAccount(_ accountID: String, to label: String, for id: ProviderID) {
+        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        mutate { config in
+            guard let index = config.experience.keyAccounts[id.rawValue]?.firstIndex(where: { $0.id == accountID }) else { return }
+            config.experience.keyAccounts[id.rawValue]?[index].label = name
+        }
+    }
+
+    /// Forgets a kept key and its secret; the card goes back to the
+    /// provider's own if it was reading this one.
+    public func removeKeyAccount(_ accountID: String, for id: ProviderID) {
+        guard let account = keyAccounts(for: id).first(where: { $0.id == accountID }) else { return }
+        _ = credentials.delete(account: account.keychainAccount(for: id))
+        mutate { config in
+            config.experience.keyAccounts[id.rawValue]?.removeAll { $0.id == accountID }
+            if config.experience.keyAccounts[id.rawValue]?.isEmpty == true { config.experience.keyAccounts[id.rawValue] = nil }
+            if config.experience.activeKeyAccounts[id.rawValue] == accountID { config.experience.activeKeyAccounts[id.rawValue] = nil }
+        }
+        forgetCachedCredential(for: id)
+    }
+
+    /// Has the card read a kept key, or its own with nil.
+    public func setActiveKeyAccount(_ accountID: String?, for id: ProviderID) {
+        mutate { $0.experience.activeKeyAccounts[id.rawValue] = accountID }
+        forgetCachedCredential(for: id)
+    }
+
+    private func forgetCachedCredential(for id: ProviderID) {
+        lock.lock()
+        credentialCacheGeneration &+= 1
+        credentialCache[id] = nil
+        lock.unlock()
     }
 
     // MARK: The OpenAI API key for Codex's API credit

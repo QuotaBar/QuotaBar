@@ -251,7 +251,7 @@ final class ServiceStatusTests: XCTestCase {
     func testPagesArePinned() {
         XCTAssertEqual(
             StatusPages.supported,
-            [.codex, .claude, .cursor, .kimi, .minimax, .antigravity, .manus, .deepseek, .copilot, .windsurf])
+            [.codex, .claude, .cursor, .kimi, .minimax, .antigravity, .manus, .deepseek, .copilot, .windsurf, .claudePlatform, .openai])
         for id in StatusPages.supported {
             XCTAssertEqual(StatusPages.page(for: id)?.scheme, "https")
         }

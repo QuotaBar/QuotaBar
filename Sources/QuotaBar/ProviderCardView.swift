@@ -298,6 +298,7 @@ struct ProviderCardView: View {
             if id == .claude {
                 ClaudeSignInsSection(store: store, signIns: store.claudeSignIns, compact: compact, forExport: forExport)
             }
+            KeyAccountsSection(store: store, keys: store.keyAccounts, id: id, compact: compact, forExport: forExport)
             if let source = id.costSource {
                 trend(source)
                 spendRows(source)

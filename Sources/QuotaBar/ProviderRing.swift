@@ -372,6 +372,7 @@ struct ProviderCallout: View {
         if id == .claude {
             ClaudeSignInsSection(store: store, signIns: store.claudeSignIns, compact: true)
         }
+        KeyAccountsSection(store: store, keys: store.keyAccounts, id: id, compact: true)
         Text(L10n.t(
             "Updated \(QuotaFormat.age(of: snapshot.fetchedAt))",
             "更新于 \(QuotaFormat.age(of: snapshot.fetchedAt))"))

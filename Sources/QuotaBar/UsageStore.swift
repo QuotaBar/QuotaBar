@@ -50,8 +50,21 @@ final class UsageStore: ObservableObject {
         case .grok: grokBotCredential == .needsAuthorization
         case .qoder: qoderCredential == .needsAuthorization
         case .cursor: cursorCredential == .needsAuthorization && config.credential(for: .cursor) == nil
+        case .zed: zedSignInState() == .needsAuthorization && config.credential(for: .zed) == nil
+        case .claudePlatform: claudeConsoleNeedsAuthorization && config.credential(for: .claudePlatform) == nil
         default: false
         }
+    }
+
+    /// Zed's keychain item, asked without a prompt at most every half
+    /// minute: Settings asks on every render.
+    private static var zedState: (at: Date, state: ZedProvider.SignInState)?
+
+    func zedSignInState(fresh: Bool = false) -> ZedProvider.SignInState {
+        if !fresh, let memo = Self.zedState, Date().timeIntervalSince(memo.at) < 30 { return memo.state }
+        let state = ZedProvider.signInState()
+        Self.zedState = (Date(), state)
+        return state
     }
     /// Persisted, because it decides what the menu-bar glyph reports — a
     /// choice that silently reverted on every launch would make the icon
@@ -189,6 +202,8 @@ final class UsageStore: ObservableObject {
     let config = ConfigStore.shared
     /// The Codex accounts kept besides the one the CLI is signed in as (issue #6).
     let codexAccounts = CodexAccountsModel()
+    /// Other keys kept for API-key and cookie providers.
+    let keyAccounts = KeyAccountsModel()
     let claudeSignIns = ClaudeSignInsModel()
     @Published var claudeLoginsPending: Set<String> = []
     /// What the last add or repair of a Claude sign-in has to tell the owner,
@@ -634,6 +649,8 @@ final class UsageStore: ObservableObject {
         if id == .codex { Task { await codexAccounts.readOthers() } }
         // And Claude Code's other config dirs' sign-ins.
         if id == .claude { Task { await readClaudeSignIns() } }
+        // And any other keys kept for this provider.
+        if !keyAccounts.keys(for: id).isEmpty { Task { await keyAccounts.readOthers(id) } }
         switch result {
         case let .success(reading):
             let snapshot = withBalanceEstimate(id, reading)
@@ -790,7 +807,7 @@ final class UsageStore: ObservableObject {
     func authorizeClaudeConsole() {
         Task {
             _ = await Task.detached(priority: .userInitiated) { ClaudeConsoleCredits.authorize() }.value
-            refresh(.claude)
+            refresh([.claude, .claudePlatform])
             refreshConfigured()
         }
     }
@@ -842,6 +859,15 @@ final class UsageStore: ObservableObject {
             Task {
                 _ = await QoderApp.authorizeAsync()
                 refresh(.qoder)
+                refreshConfigured()
+            }
+        case .claudePlatform:
+            authorizeClaudeConsole()
+        case .zed:
+            Task {
+                _ = await ZedProvider.authorizeAsync()
+                _ = zedSignInState(fresh: true)
+                refresh(.zed)
                 refreshConfigured()
             }
         case .cursor:

@@ -110,8 +110,8 @@ Gatekeeper 可以直接打开。
 
 QuotaBar 用你已有的登录读取每个服务，显示你真正关心的信息：套餐、每个窗口用了多少、什么时候重置、以及估算花费——全部在本机读取和计算。
 
-- **已登录的 CLI 和应用会自动读取**，不用粘贴任何东西：Codex、Claude、Cursor、Grok、Antigravity、OpenCode Go、Kimi Code、z.ai（经 ZCode）、MiniMax（经 MiniMax Code）、Qoder、GitHub Copilot、Windsurf、Kiro。其中少数——Qoder 和 Grok Bot 的登录——用钥匙串里的密钥加密，macOS 会询问一次：点**允许访问钥匙串**并选「始终允许」即可。
-- **粘贴密钥或 Cookie**：没有本机登录的服务——DeepSeek、OpenRouter、Manus、千问、阿里云百炼、火山方舟、智谱 GLM、小米 MiMo。
+- **已登录的 CLI 和应用会自动读取**，不用粘贴任何东西：Codex、Claude、Cursor、Grok、Antigravity、OpenCode Go、Kimi Code、z.ai（经 ZCode）、MiniMax（经 MiniMax Code）、Qoder、GitHub Copilot、Windsurf、Kiro、Trae 国内版、Cline、Kilo Code、Zed、JetBrains AI、Augment、Amp、Factory Droid。其中少数——Qoder 和 Grok Bot 的登录——用钥匙串里的密钥加密，macOS 会询问一次：点**允许访问钥匙串**并选「始终允许」即可。
+- **粘贴密钥或 Cookie**：没有本机登录的服务——DeepSeek、OpenRouter、Manus、千问、阿里云百炼、火山方舟、智谱 GLM、小米 MiMo、硅基流动、Warp、Claude Platform、OpenAI API。按 Key 或 Cookie 读取的服务商可以存多个（比如公司和个人各一个），在卡片上切换。
 
 标注为*实验性*的服务按各家自己的控制台和命令行实现，尚未在真实账号上验证，设置里会标明。
 

@@ -336,6 +336,12 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     /// card's menu: not on the card, not under its arrow, not followed by the
     /// ring anywhere. Still read, cached and served by the local API.
     public var hiddenWindows: [String: [String]] = [:]
+    /// Keys or cookies kept beside a provider's own credential, by provider
+    /// id: their names here, the secrets in the keychain. A company key and a
+    /// personal one, after CodexBar's token accounts.
+    public var keyAccounts: [String: [KeyAccount]] = [:]
+    /// Which kept key the card reads, by provider id; none, its own.
+    public var activeKeyAccounts: [String: String] = [:]
     /// Spend limits per day and per month, and the crossings already notified.
     public var spendBudget: SpendBudget = SpendBudget()
     public var budgetNotified: [String] = []
@@ -389,6 +395,7 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
         case deskCards, deskCardsMigrated
         case hideWhenSharing, hotkey, paceAlerts, localAPI, iCloudSync, proxy, betaUpdates
         case resetEffects, resetNotify, resetCreditNotify, resetCreditLastCall, resetCreditNotified, hiddenProviders, cardWindows, cardWindowsKnown, hiddenWindows
+        case keyAccounts, activeKeyAccounts
         case placeWindows, placeWindowsSeeded
         case spendBudget, budgetNotified, balanceFloor, balanceFloorNotified, balanceChart, weeklyDigest, weeklyDigestSent
         case shareSignature, shareShowsSignature, shareMasksAccount
@@ -445,6 +452,8 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
         placeWindows = value(.placeWindows, d.placeWindows)
         placeWindowsSeeded = value(.placeWindowsSeeded, false)
         hiddenWindows = value(.hiddenWindows, d.hiddenWindows)
+        keyAccounts = value(.keyAccounts, d.keyAccounts)
+        activeKeyAccounts = value(.activeKeyAccounts, d.activeKeyAccounts)
         spendBudget = value(.spendBudget, d.spendBudget)
         budgetNotified = value(.budgetNotified, d.budgetNotified)
         balanceFloor = value(.balanceFloor, d.balanceFloor)
@@ -543,3 +552,18 @@ public enum IslandRoom {
     }
 }
 
+
+/// A key or cookie kept for a provider besides its own credential: a name to
+/// tell it by, and the keychain item that holds it.
+public struct KeyAccount: Codable, Equatable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var label: String
+
+    public init(id: String = UUID().uuidString, label: String) {
+        self.id = id
+        self.label = label
+    }
+
+    /// The keychain account the secret is kept under.
+    public func keychainAccount(for provider: ProviderID) -> String { "\(provider.rawValue)#\(id)" }
+}

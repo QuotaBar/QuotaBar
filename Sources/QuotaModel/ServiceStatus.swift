@@ -197,8 +197,8 @@ public enum StatusPages {
     /// page sits behind a bot wall, Z.ai and OpenCode have none.
     static func feed(for id: ProviderID) -> Feed? {
         switch id {
-        case .claude: .statuspage(api: URL(string: "https://status.claude.com")!)
-        case .codex: .statuspage(api: URL(string: "https://status.openai.com")!)
+        case .claude, .claudePlatform: .statuspage(api: URL(string: "https://status.claude.com")!)
+        case .codex, .openai: .statuspage(api: URL(string: "https://status.openai.com")!)
         case .cursor: .statuspage(api: URL(string: "https://status.cursor.com")!)
         case .manus: .statuspage(api: URL(string: "https://status.manus.im")!)
         case .minimax: .statuspage(api: URL(string: "https://status.minimax.io")!)
@@ -207,15 +207,15 @@ public enum StatusPages {
         case .antigravity: .googleCloud(product: "Gemini")
         case .copilot: .statuspage(api: URL(string: "https://www.githubstatus.com")!)
         case .windsurf: .statuspage(api: URL(string: "https://status.windsurf.com")!)
-        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro: nil
+        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory: nil
         }
     }
 
     /// The page a person would open.
     public static func page(for id: ProviderID) -> URL? {
         switch id {
-        case .claude: URL(string: "https://status.claude.com")
-        case .codex: URL(string: "https://status.openai.com")
+        case .claude, .claudePlatform: URL(string: "https://status.claude.com")
+        case .codex, .openai: URL(string: "https://status.openai.com")
         case .cursor: URL(string: "https://status.cursor.com")
         case .manus: URL(string: "https://status.manus.im")
         case .minimax: URL(string: "https://status.minimax.io")
@@ -224,7 +224,7 @@ public enum StatusPages {
         case .antigravity: URL(string: "https://status.cloud.google.com")
         case .copilot: URL(string: "https://www.githubstatus.com")
         case .windsurf: URL(string: "https://status.windsurf.com")
-        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro: nil
+        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory: nil
         }
     }
 
