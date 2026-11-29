@@ -169,7 +169,7 @@ public struct JetBrainsProvider: QuotaProvider {
             #"<option[^>]*value\s*=\s*"([^"]*)"[^>]*name\s*=\s*["']\#(name)["']"#,
         ]
         for pattern in patterns {
-            if let hit = captures(pattern, in: xml)?.first { return hit }
+            if let hit = TextMatch.first(pattern, in: xml)?.first { return hit }
         }
         return nil
     }
@@ -247,11 +247,11 @@ public struct JetBrainsProvider: QuotaProvider {
     static func quotaLine(_ line: String) -> (Date, Quota)? {
         guard case let (timestamp, state)? = record(line, quotaMarker), state.hasPrefix("Available(") else { return nil }
         let details = #"(?:Quota)?Details\(current="# + number + #", maximum="# + number + #", available="# + number + #"\)"#
-        guard let tariff = captures("tariffQuota=" + details, in: state)?.compactMap(Double.init), tariff.count == 3,
+        guard let tariff = TextMatch.first("tariffQuota=" + details, in: state)?.compactMap(Double.init), tariff.count == 3,
               tariff[1] > 0
         else { return nil }
-        let topUp = captures("topUpQuota=" + details, in: state)?.compactMap(Double.init)
-        let until = captures(#"until=([^,)\s]+)"#, in: state)?.first.flatMap(Dates.parseISO)
+        let topUp = TextMatch.first("topUpQuota=" + details, in: state)?.compactMap(Double.init)
+        let until = TextMatch.first(#"until=([^,)\s]+)"#, in: state)?.first.flatMap(Dates.parseISO)
         return (timestamp, Quota(
             used: tariff[0], maximum: tariff[1], available: tariff[2], until: until,
             topUpMaximum: topUp?.count == 3 ? topUp?[1] : nil, topUpAvailable: topUp?.count == 3 ? topUp?[2] : nil))
@@ -278,7 +278,7 @@ public struct JetBrainsProvider: QuotaProvider {
     /// `Known(next=…, tariff=…)` or `Known(refill=JbaiQuotaRefill(…, next=…, last=…))`.
     static func refillLine(_ line: String) -> Date? {
         guard case let (_, state)? = record(line, refillMarker), state.hasPrefix("Known(") else { return nil }
-        return captures(#"next=([^,)\s]+)"#, in: state)?.first.flatMap(Dates.parseISO)
+        return TextMatch.first(#"next=([^,)\s]+)"#, in: state)?.first.flatMap(Dates.parseISO)
     }
 
     private static let stampFormatter: DateFormatter = {
@@ -295,10 +295,5 @@ public struct JetBrainsProvider: QuotaProvider {
         return (stamp, String(line[range.upperBound...]).trimmingCharacters(in: .whitespaces))
     }
 
-    static func captures(_ pattern: String, in text: String) -> [String]? {
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
-        else { return nil }
-        return (1..<match.numberOfRanges).compactMap { Range(match.range(at: $0), in: text).map { String(text[$0]) } }
-    }
+
 }

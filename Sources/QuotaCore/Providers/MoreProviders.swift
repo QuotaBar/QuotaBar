@@ -9,6 +9,28 @@ import Foundation
 
 // MARK: - Shared helpers
 
+/// Regular-expression groups out of a CLI's output or a page: each group's
+/// text, trimmed, "" for a group that took no part.
+enum TextMatch {
+    static func first(_ pattern: String, in text: String) -> [String]? {
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
+        else { return nil }
+        return groups(match, in: text)
+    }
+
+    static func all(_ pattern: String, in text: String) -> [[String]] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).map { groups($0, in: text) }
+    }
+
+    private static func groups(_ match: NSTextCheckingResult, in text: String) -> [String] {
+        (1..<match.numberOfRanges).map { index in
+            Range(match.range(at: index), in: text).map { String(text[$0]).trimmingCharacters(in: .whitespaces) } ?? ""
+        }
+    }
+}
+
 enum ProviderJSON {
     static func object(_ data: Data) -> Any? {
         try? JSONSerialization.jsonObject(with: data)

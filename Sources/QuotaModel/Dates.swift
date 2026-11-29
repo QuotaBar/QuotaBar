@@ -3,13 +3,21 @@ import Foundation
 public enum Dates {
     public static func parseISO(_ string: String?) -> Date? {
         guard let string, !string.isEmpty else { return nil }
-        let withFractional = ISO8601DateFormatter()
-        withFractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = withFractional.date(from: string) { return date }
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        return plain.date(from: string)
+        return withFractional.date(from: string) ?? plain.date(from: string)
     }
+
+    // Made once: this runs for every line of every log scanned, and an
+    // ISO8601DateFormatter is safe to share between threads.
+    private nonisolated(unsafe) static let withFractional: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    private nonisolated(unsafe) static let plain: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
 
     /// Accepts epoch seconds or milliseconds. Nothing for "inf" or a figure
     /// millions of years out: a countdown to such a date would not fit an

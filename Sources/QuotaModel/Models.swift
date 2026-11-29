@@ -93,6 +93,12 @@ public enum MeterMode: String, Codable, CaseIterable, Identifiable, Sendable {
         let clamped = min(max(used, 0), 100)
         return self == .remaining ? 100 - clamped : clamped
     }
+
+    /// "64% left" or "36% used", from what is used, the way this mode says it.
+    public func figureText(fromUsed used: Double) -> String {
+        let shown = QuotaFormat.percent(shownPercent(fromUsed: used))
+        return self == .used ? L10n.t("\(shown) used", "已用 \(shown)") : L10n.t("\(shown) left", "剩余 \(shown)")
+    }
 }
 
 /// Whether the desktop card shows every enabled provider or the pinned one.
@@ -174,13 +180,13 @@ public enum MeterStyle: String, Codable, CaseIterable, Identifiable, Sendable {
 /// disappear into a dark window, so dark mode gets a light block with dark
 /// ink instead.
 public enum QuotaTheme {
-    public nonisolated(unsafe) static var accentHex = "3F3F46"
+    public static let accentHex = "3F3F46"
     /// Text drawn on top of the accent. Kept in step with it, or the selected
     /// tile becomes unreadable.
-    public nonisolated(unsafe) static var inkHex = "FFFFFF"
+    public static let inkHex = "FFFFFF"
 
-    public nonisolated(unsafe) static var accentDarkHex = "E4E4E7"
-    public nonisolated(unsafe) static var inkDarkHex = "18181B"
+    public static let accentDarkHex = "E4E4E7"
+    public static let inkDarkHex = "18181B"
 
     private static func channels(_ hex: String) -> (Double, Double, Double) {
         var value: UInt64 = 0

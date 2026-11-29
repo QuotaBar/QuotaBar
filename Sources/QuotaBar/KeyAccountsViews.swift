@@ -110,10 +110,7 @@ struct RankedAccountsList: View {
 
     private func figure(_ account: RankedAccount) -> String {
         if let used = account.snapshot?.headlineWindow?.usedPercent {
-            let shown = store.meterMode.shownPercent(fromUsed: used)
-            return store.meterMode == .used
-                ? L10n.t("\(QuotaFormat.percent(shown)) used", "已用 \(QuotaFormat.percent(shown))")
-                : L10n.t("\(QuotaFormat.percent(shown)) left", "剩余 \(QuotaFormat.percent(shown))")
+            return store.meterMode.figureText(fromUsed: used)
         }
         if let balance = account.snapshot?.balance?.compactBalance { return balance }
         if account.error != nil { return L10n.t("Not updating", "未能更新") }

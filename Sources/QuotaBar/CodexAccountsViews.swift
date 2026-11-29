@@ -123,12 +123,9 @@ struct CodexAccountsSection: View {
 
     /// "Weekly · 64% left · resets in 3d 2h", in the reading's own terms.
     private func figure(_ window: UsageWindow, used: Double) -> String {
-        let shown = store.meterMode.shownPercent(fromUsed: used)
         var parts = [
             window.shortLabel ?? window.title,
-            store.meterMode == .used
-                ? L10n.t("\(QuotaFormat.percent(shown)) used", "已用 \(QuotaFormat.percent(shown))")
-                : L10n.t("\(QuotaFormat.percent(shown)) left", "剩余 \(QuotaFormat.percent(shown))"),
+            store.meterMode.figureText(fromUsed: used),
         ]
         if let reset = window.resetsAt { parts.append(store.resetText(reset)) }
         return parts.joined(separator: " · ")

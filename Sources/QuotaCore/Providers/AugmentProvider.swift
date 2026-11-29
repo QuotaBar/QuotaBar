@@ -118,10 +118,5 @@ public struct AugmentProvider: QuotaProvider {
             resetsAt: resetsAt)])
     }
 
-    static func capture(_ pattern: String, in text: String) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
-        else { return [] }
-        return (1..<match.numberOfRanges).compactMap { Range(match.range(at: $0), in: text).map { String(text[$0]) } }
-    }
+    static func capture(_ pattern: String, in text: String) -> [String] { TextMatch.first(pattern, in: text) ?? [] }
 }

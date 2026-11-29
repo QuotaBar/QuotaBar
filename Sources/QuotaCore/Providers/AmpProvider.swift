@@ -118,12 +118,12 @@ public struct AmpProvider: QuotaProvider {
     ///     Workspace Acme: usage paid by your enterprise
     public static func parse(displayText: String, now: Date = .now) throws -> UsageSnapshot {
         let text = stripANSI(displayText).replacingOccurrences(of: "**", with: "")
-        let identity = captures(#"(?im)^\s*Signed in as\s+([^\s(]+)(?:\s+\(([^\r\n)]+)\))?\s*$"#, in: text)
+        let identity = TextMatch.first(#"(?im)^\s*Signed in as\s+([^\s(]+)(?:\s+\(([^\r\n)]+)\))?\s*$"#, in: text)
         var windows: [UsageWindow] = []
         var plan: String?
 
         // Monthly Tier: the dollars are exact, the percentage beside them rounded.
-        if let tier = captures(#"(?im)^\s*Amp\s+([^\r\n]+?)\s+Tier:\s*agent\s+usage\s+\$"# + amount + #"\s+of\s+\$"# + amount
+        if let tier = TextMatch.first(#"(?im)^\s*Amp\s+([^\r\n]+?)\s+Tier:\s*agent\s+usage\s+\$"# + amount + #"\s+of\s+\$"# + amount
                 + #"\s+remaining\b([^\r\n]*?)resets\s+upon\s+renewal\s+in\s+([0-9][0-9,]*)\s+(days?|months?)\b"#, in: text),
            let remaining = number(tier[1]), let limit = number(tier[2]), limit > 0
         {
@@ -137,7 +137,7 @@ public struct AmpProvider: QuotaProvider {
                 detail: L10n.t("\(QuotaFormat.usd(remaining)) of \(QuotaFormat.usd(limit)) left",
                                "剩余 \(QuotaFormat.usd(remaining)) / \(QuotaFormat.usd(limit))"),
                 resetsAt: reset, windowSeconds: seconds))
-            if let orb = captures(#"(?i)\borb\s+usage\s+"# + amount + #"h\s+of\s+"# + amount + #"h\s+a1\.small\s+orb\s+hours\s+remaining\b"#, in: tier[3]),
+            if let orb = TextMatch.first(#"(?i)\borb\s+usage\s+"# + amount + #"h\s+of\s+"# + amount + #"h\s+a1\.small\s+orb\s+hours\s+remaining\b"#, in: tier[3]),
                let left = number(orb[0]), let hours = number(orb[1]), hours > 0
             {
                 windows.append(UsageWindow(
@@ -148,7 +148,7 @@ public struct AmpProvider: QuotaProvider {
                     resetsAt: reset, windowSeconds: seconds))
             }
         } else if let subscription = [#"(?im)^\s*Subscription\s+(.+?):"#, #"(?im)^\s*Amp\s+(.+?)\s+Subscription:"#].lazy.compactMap({
-            captures($0 + #"\s*"# + amount + #"\s*%\s+other\s+usage\s+and\s+"# + amount
+            TextMatch.first($0 + #"\s*"# + amount + #"\s*%\s+other\s+usage\s+and\s+"# + amount
                 + #"\s*%\s+orb\s+usage\s+remaining\s*-\s*resets\s+upon\s+renewal\s+in\s+([0-9][0-9,]*)\s+(days?|months?)"#, in: text)
         }).first, let other = number(subscription[1]), let orb = number(subscription[2]) {
             // The older Subscription line gives rounded percentages left.
@@ -158,7 +158,7 @@ public struct AmpProvider: QuotaProvider {
             windows.append(UsageWindow(title: L10n.t("Orb usage", "Orb 用量"), usedPercent: 100 - min(max(orb, 0), 100), resetsAt: reset))
         }
 
-        if let free = captures(#"(?im)^\s*Amp Free:\s*\$?"# + amount + #"\s*/\s*\$?"# + amount
+        if let free = TextMatch.first(#"(?im)^\s*Amp Free:\s*\$?"# + amount + #"\s*/\s*\$?"# + amount
             + #"\s+remaining(?:\s*\(replenishes\s*\+\$?"# + amount + #"\s*/\s*hour\))?"#, in: text),
             let remaining = number(free[0]), let quota = number(free[1]), quota > 0
         {
@@ -172,7 +172,7 @@ public struct AmpProvider: QuotaProvider {
                                "剩余 \(QuotaFormat.usd(remaining)) / \(QuotaFormat.usd(quota))"),
                 resetsAt: hourly > 0 && used > 0 ? now.addingTimeInterval(used / hourly * 3600) : nil,
                 windowSeconds: hourly > 0 ? Int(max(1, (quota / hourly).rounded())) * 3600 : nil))
-        } else if let free = captures(#"(?im)^\s*Amp Free:\s*"# + amount + #"\s*%\s+remaining"#, in: text), let left = number(free[0]) {
+        } else if let free = TextMatch.first(#"(?im)^\s*Amp Free:\s*"# + amount + #"\s*%\s+remaining"#, in: text), let left = number(free[0]) {
             // The daily allowance starts over at 8 pm in New York.
             windows.append(UsageWindow(
                 title: "Amp Free", usedPercent: 100 - min(max(left, 0), 100),
@@ -186,15 +186,15 @@ public struct AmpProvider: QuotaProvider {
             window.extra = true
             return window
         }
-        if let credits = captures(#"(?im)^\s*Individual credits:\s*\$?"# + amount + #"\s+remaining"#, in: text).flatMap({ number($0[0]) }) {
+        if let credits = TextMatch.first(#"(?im)^\s*Individual credits:\s*\$?"# + amount + #"\s+remaining"#, in: text).flatMap({ number($0[0]) }) {
             windows.append(balance(L10n.t("Individual credits", "个人额度"), id: "amp-individual", credits))
         }
-        for workspace in allCaptures(#"(?im)^\s*Workspace\s+(.+?):\s*\$?"# + amount + #"\s+remaining"#, in: text) {
+        for workspace in TextMatch.all(#"(?im)^\s*Workspace\s+(.+?):\s*\$?"# + amount + #"\s+remaining"#, in: text) {
             guard let value = number(workspace[1]) else { continue }
             windows.append(balance(L10n.t("Workspace \(workspace[0])", "工作区 \(workspace[0])"), id: "amp-workspace-\(workspace[0])", value))
         }
         // An enterprise pays; there is no figure to show, only that it is so.
-        let enterprise = allCaptures(#"(?im)^\s*Workspace\s+(.+?):\s*usage\s+paid\s+by\s+your\s+enterprise\b"#, in: text).map { $0[0] }
+        let enterprise = TextMatch.all(#"(?im)^\s*Workspace\s+(.+?):\s*usage\s+paid\s+by\s+your\s+enterprise\b"#, in: text).map { $0[0] }
         for name in enterprise {
             windows.append(UsageWindow(
                 title: L10n.t("Workspace \(name)", "工作区 \(name)"),
@@ -245,7 +245,7 @@ public struct AmpProvider: QuotaProvider {
 
     /// `period 2026-09-13 to 2026-10-13`: day dates, taken at UTC midnight.
     static func tierPeriod(_ text: String) -> (start: Date, end: Date)? {
-        guard let days = captures(#"\bperiod\s+(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})\b"#, in: text) else { return nil }
+        guard let days = TextMatch.first(#"\bperiod\s+(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})\b"#, in: text) else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
@@ -302,24 +302,6 @@ public struct AmpProvider: QuotaProvider {
 
     /// `key: 12.5` or `"key":12.5`, in JSON or in the page's script.
     static func field(_ key: String, in text: String) -> Double? {
-        captures(#"\b"# + NSRegularExpression.escapedPattern(for: key) + #"\b"?\s*:\s*([0-9]+(?:\.[0-9]+)?)"#, in: text).flatMap { Double($0[0]) }
-    }
-
-    static func captures(_ pattern: String, in text: String) -> [String]? {
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
-        else { return nil }
-        return groups(match, in: text)
-    }
-
-    static func allCaptures(_ pattern: String, in text: String) -> [[String]] {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).map { groups($0, in: text) }
-    }
-
-    private static func groups(_ match: NSTextCheckingResult, in text: String) -> [String] {
-        (1..<match.numberOfRanges).map { index in
-            Range(match.range(at: index), in: text).map { String(text[$0]).trimmingCharacters(in: .whitespaces) } ?? ""
-        }
+        TextMatch.first(#"\b"# + NSRegularExpression.escapedPattern(for: key) + #"\b"?\s*:\s*([0-9]+(?:\.[0-9]+)?)"#, in: text).flatMap { Double($0[0]) }
     }
 }

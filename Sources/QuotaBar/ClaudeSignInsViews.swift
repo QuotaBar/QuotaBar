@@ -108,12 +108,9 @@ struct ClaudeSignInsSection: View {
 
     /// "5h · 64% left · resets in 2h 10m", in the reading's own terms.
     private func figure(_ window: UsageWindow) -> String {
-        let shown = store.meterMode.shownPercent(fromUsed: window.usedPercent ?? 0)
         let parts = [
             window.shortLabel ?? window.title,
-            store.meterMode == .used
-                ? L10n.t("\(QuotaFormat.percent(shown)) used", "已用 \(QuotaFormat.percent(shown))")
-                : L10n.t("\(QuotaFormat.percent(shown)) left", "剩余 \(QuotaFormat.percent(shown))"),
+            store.meterMode.figureText(fromUsed: window.usedPercent ?? 0),
         ]
         return parts.joined(separator: " ")
     }

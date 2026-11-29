@@ -123,7 +123,7 @@ public struct OpenAIAPIProvider: QuotaProvider {
     // MARK: Parsing
 
     /// One UTC day's figures.
-    struct Day: Equatable {
+    struct Day {
         var cost = 0.0
         var requests = 0
         var tokens = 0
@@ -254,17 +254,10 @@ public struct OpenAIAPIProvider: QuotaProvider {
         }
     }
 
-    struct CreditBalance: Equatable {
+    struct CreditBalance {
         var granted: Double
-        var used: Double
         var available: Double
         var nextExpiring: (remaining: Double, expiresAt: Date)?
-
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.granted == rhs.granted && lhs.used == rhs.used && lhs.available == rhs.available
-                && lhs.nextExpiring?.remaining == rhs.nextExpiring?.remaining
-                && lhs.nextExpiring?.expiresAt == rhs.nextExpiring?.expiresAt
-        }
     }
 
     /// `credit_grants`; `expires_at` is in Unix seconds. A grant already
@@ -274,7 +267,6 @@ public struct OpenAIAPIProvider: QuotaProvider {
               let granted = ProviderJSON.number(root["total_granted"]),
               let available = ProviderJSON.number(root["total_available"])
         else { return nil }
-        let used = ProviderJSON.number(root["total_used"]) ?? max(granted - available, 0)
         let list = ((root["grants"] as? [String: Any])?["data"] as? [[String: Any]]) ?? []
         let next = list.compactMap { grant -> (remaining: Double, expiresAt: Date)? in
             guard let seconds = ProviderJSON.number(grant["expires_at"]), let amount = ProviderJSON.number(grant["grant_amount"]) else { return nil }
@@ -283,7 +275,7 @@ public struct OpenAIAPIProvider: QuotaProvider {
             guard expires > now, remaining > 0 else { return nil }
             return (remaining, expires)
         }.min { $0.expiresAt < $1.expiresAt }
-        return CreditBalance(granted: granted, used: max(used, 0), available: max(available, 0), nextExpiring: next)
+        return CreditBalance(granted: granted, available: max(available, 0), nextExpiring: next)
     }
 
     // MARK: UTC calendar

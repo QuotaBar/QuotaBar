@@ -227,9 +227,7 @@ struct QuotaRowView: View {
                 .contentTransition(.numericText(value: shown))
                 .contentShape(Rectangle())
                 .onTapGesture { store.toggleUsedLeft() }
-                .help(store.meterMode == .used
-                    ? L10n.t("\(QuotaFormat.percent(shown)) used", "已用 \(QuotaFormat.percent(shown))")
-                    : L10n.t("\(QuotaFormat.percent(shown)) left", "剩余 \(QuotaFormat.percent(shown))"))
+                .help(store.meterMode.figureText(fromUsed: used))
         } else {
             Text(window.detail ?? "—")
                 .font(.system(size: 10))
@@ -393,12 +391,8 @@ struct QuotaRowView: View {
     private var figure: some View {
         if let used {
             let shown = store.meterMode.shownPercent(fromUsed: used)
-            let text = store.meterMode == .used
-                ? L10n.t("\(QuotaFormat.percent(shown)) used", "已用 \(QuotaFormat.percent(shown))")
-                : L10n.t("\(QuotaFormat.percent(shown)) left", "剩余 \(QuotaFormat.percent(shown))")
-            let other = store.meterMode == .used
-                ? L10n.t("\(QuotaFormat.percent(100 - used)) left", "剩余 \(QuotaFormat.percent(100 - used))")
-                : L10n.t("\(QuotaFormat.percent(used)) used", "已用 \(QuotaFormat.percent(used))")
+            let text = store.meterMode.figureText(fromUsed: used)
+            let other = (store.meterMode == .used ? MeterMode.remaining : .used).figureText(fromUsed: used)
             Text(text)
                 .font(.system(size: 11, weight: experience.urgencyStyle == .figure ? .semibold : .regular))
                 .monospacedDigit()

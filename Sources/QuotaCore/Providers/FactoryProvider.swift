@@ -23,7 +23,7 @@ public struct FactoryProvider: QuotaProvider {
     /// bearer), an `Authorization: Bearer …` line, or a bare key or JWT.
     static func credentials(_ raw: String?) -> Credentials? {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
-        if let token = AugmentProvider.capture(#"(?i)(?:authorization\s*:\s*)?bearer\s+([A-Za-z0-9._~+/=-]+)"#, in: raw).first {
+        if let token = TextMatch.first(#"(?i)(?:authorization\s*:\s*)?bearer\s+([A-Za-z0-9._~+/=-]+)"#, in: raw)?.first {
             return Credentials(bearer: token)
         }
         if let cookie = QwenProvider.normalizeCookie(raw), cookie.contains("=") {
@@ -138,13 +138,7 @@ public struct FactoryProvider: QuotaProvider {
     static func userID(auth: Data, bearer: String?) -> String? {
         let profile = (ProviderJSON.object(auth) as? [String: Any])?["userProfile"] as? [String: Any]
         if let id = ProviderJSON.string(profile?["id"]) { return id }
-        guard let bearer else { return nil }
-        let parts = bearer.split(separator: ".")
-        guard parts.count >= 2 else { return nil }
-        var payload = String(parts[1]).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
-        guard let data = Data(base64Encoded: payload) else { return nil }
-        return ProviderJSON.string((ProviderJSON.object(data) as? [String: Any])?["sub"])
+        return bearer.flatMap(LocalCredentials.jwtPayload).flatMap { ProviderJSON.string($0["sub"]) }
     }
 
     // MARK: Parsing
