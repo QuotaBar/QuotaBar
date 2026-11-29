@@ -20,7 +20,7 @@ Server moves, the website, and build or release scripts don't change the app its
 
 - Reading Antigravity through the agy command line, without the app installed, waited out its whole timeout when the Mac reaches Google only through a proxy and QuotaBar was opened from the Dock. agy is now handed the proxy set in QuotaBar, or the fixed one in macOS's settings.
 
-- With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens only after the pointer stands still on it for 1.5 seconds, so passing through or moving across it no longer opens it; on an outer edge it still opens at a touch.
+- With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens only after the pointer stands still on it for 1.5 seconds, so passing through or moving across it no longer opens it, and a click on the handle opens it at once; on an outer edge it still opens at a touch.
 
 ## 0.6.5 · 2026-11-28
 

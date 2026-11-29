@@ -155,6 +155,27 @@ final class EdgeDockCoordinator {
         }
         mouseMonitors = MouseThrough.monitors(update: update)
         refreshMouseThrough = update
+        // A click on the folded handle is meant, wherever the edge is: it
+        // opens at once rather than waiting out the shared edge's stillness.
+        let click: () -> Void = { [weak self] in
+            guard let self, !self.expanded, !self.alwaysVisible,
+                  self.handleZone.contains(NSEvent.mouseLocation) else { return }
+            Self.trace("handle clicked, open now")
+            self.cancelDwell()
+            self.openedByPointer = true
+            self.openFromHandle?()
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown, handler: { event in
+            MainActor.assumeIsolated { click() }
+            return event
+        }) {
+            mouseMonitors.append(local)
+        }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown, handler: { _ in
+            MainActor.assumeIsolated { click() }
+        }) {
+            mouseMonitors.append(global)
+        }
     }
     private var refreshMouseThrough: (() -> Void)?
     /// Set by the view: opens the strip the way its hover used to.
