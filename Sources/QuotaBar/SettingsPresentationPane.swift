@@ -69,7 +69,7 @@ struct PresentationPane: View {
                         set: { value in store.updateExperience { $0.islandAutoPeek = value } }))
                 SettingRow(L10n.t("Panel", "面板样式")) {
                     GlassSegmented(
-                        options: [(value: false, label: L10n.t("Classic", "经典")), (value: true, label: "CodexIsland")],
+                        options: [(value: false, label: L10n.t("Classic", "经典")), (value: true, label: L10n.t("Minimal", "简洁"))],
                         selection: store.experience.islandWidePanel,
                         onSelect: { value in store.updateExperience { $0.islandWidePanel = value } })
                 }
