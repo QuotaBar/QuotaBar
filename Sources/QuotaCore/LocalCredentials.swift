@@ -684,7 +684,7 @@ public enum LocalCredentials {
     /// Older versions' plain tokens are still read as they are.
     static let cursorSealedPrefix = "cursor-safe-storage:v1:"
     static let cursorKeychainService = "Cursor Safe Storage"
-    private static let cursorKeyMemo = QoderApp.KeyMemo()
+    private static let cursorKeyMemo = ChromiumSafeStorage.KeyMemo()
 
     static func resetCursorKeyMemo() {
         cursorKeyMemo.reset()
@@ -701,7 +701,7 @@ public enum LocalCredentials {
             return (session == nil ? .missing : .available, session)
         }
         let key: Data
-        switch cursorKeyMemo.key(service: cursorKeychainService, interactive: interactive, read: read) {
+        switch cursorKeyMemo.key(service: cursorKeychainService, interactive: interactive, read: { read(cursorKeychainService, $0) }) {
         case let .key(found): key = found
         case .refused: return (.needsAuthorization, nil)
         case .missing: return (.missing, nil)

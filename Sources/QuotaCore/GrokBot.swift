@@ -238,7 +238,7 @@ public enum GrokBot {
             return session(token: token, profile: store.profile.flatMap(Store.plaintext))
         }
         let key: Data
-        switch memo.key(interactive: interactive, read: password) {
+        switch memo.key(service: keychainService, interactive: interactive, read: password) {
         case let .key(found): key = found
         case .refused: return Lookup(state: .needsAuthorization)
         case .missing: return Lookup(state: .missing)
@@ -309,132 +309,30 @@ public enum GrokBot {
 
     // MARK: Electron safeStorage
 
-    /// Chromium's macOS scheme, which Electron's `safeStorage` is: "v10",
-    /// then AES-128-CBC under PBKDF2-SHA1(the keychain password, "saltysalt",
-    /// 1003 rounds), with an IV of sixteen spaces.
-    static func deriveKey(password: Data) -> Data? {
-        var key = Data(count: kCCKeySizeAES128)
-        let salt = Array("saltysalt".utf8)
-        let status = key.withUnsafeMutableBytes { keyBytes in
-            password.withUnsafeBytes { passwordBytes in
-                CCKeyDerivationPBKDF(
-                    CCPBKDFAlgorithm(kCCPBKDF2),
-                    passwordBytes.baseAddress?.assumingMemoryBound(to: CChar.self), password.count,
-                    salt, salt.count,
-                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA1), 1003,
-                    keyBytes.baseAddress?.assumingMemoryBound(to: UInt8.self), kCCKeySizeAES128)
-            }
-        }
-        return status == kCCSuccess ? key : nil
-    }
+    static func deriveKey(password: Data) -> Data? { ChromiumSafeStorage.deriveKey(password: password) }
 
     static func decrypt(_ base64: String, key: Data) -> String? {
-        guard let sealed = Data(base64Encoded: base64), sealed.starts(with: Array("v10".utf8)) else { return nil }
-        let body = sealed.dropFirst(3)
-        guard !body.isEmpty, body.count % kCCBlockSizeAES128 == 0 else { return nil }
-        let iv = [UInt8](repeating: 0x20, count: kCCBlockSizeAES128)
-        var out = Data(count: body.count + kCCBlockSizeAES128)
-        var written = 0
-        let capacity = out.count
-        let status = out.withUnsafeMutableBytes { outBytes in
-            body.withUnsafeBytes { inBytes in
-                key.withUnsafeBytes { keyBytes in
-                    CCCrypt(
-                        CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
-                        keyBytes.baseAddress, key.count, iv,
-                        inBytes.baseAddress, body.count,
-                        outBytes.baseAddress, capacity, &written)
-                }
-            }
-        }
-        guard status == kCCSuccess else { return nil }
-        return String(data: out.prefix(written), encoding: .utf8)
+        Data(base64Encoded: base64).flatMap { ChromiumSafeStorage.decrypt($0, key: key) }.flatMap { String(data: $0, encoding: .utf8) }
     }
 
     // MARK: Keychain
 
-    enum KeychainRead: Sendable {
-        case password(Data)
-        /// macOS would ask, or did and was told no.
-        case refused
-        case missing
-    }
+    typealias KeychainRead = ChromiumSafeStorage.KeychainRead
+    typealias KeyAnswer = ChromiumSafeStorage.KeyAnswer
 
     static let keychainService = "Grok Bot Safe Storage"
 
     private static func readPassword(interactive: Bool) -> KeychainRead {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var result: AnyObject?
-        let status: OSStatus = interactive
-            ? LocalCredentials.KeychainUI.withPrompts { SecItemCopyMatching(query as CFDictionary, &result) }
-            : LocalCredentials.KeychainUI.withoutPrompts { SecItemCopyMatching(query as CFDictionary, &result) }
-        switch status {
-        case errSecSuccess:
-            guard let data = result as? Data, !data.isEmpty else { return .missing }
-            return .password(data)
-        case errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled:
-            return .refused
-        default:
-            return .missing
-        }
+        ChromiumSafeStorage.readPassword(service: keychainService, interactive: interactive)
     }
-
-    enum KeyAnswer { case key(Data), refused, missing }
 
     /// `QuotaBar --grok-bot-keychain`: the raw answer to the read the button
     /// makes, dialog allowed, for when the button seems to do nothing.
     public static func probeKeychain() -> String {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var result: AnyObject?
-        let interaction = LocalCredentials.KeychainUI.isInteractionAllowed
-        let status = LocalCredentials.KeychainUI.withPrompts { SecItemCopyMatching(query as CFDictionary, &result) }
-        let message = SecCopyErrorMessageString(status, nil) as String? ?? ""
-        let found = (result as? Data).map { "\($0.count) bytes" } ?? "nothing"
-        return "interaction allowed before: \(interaction)\nstatus: \(status) \(message)\nread: \(found)"
+        "interaction allowed before: \(LocalCredentials.KeychainUI.isInteractionAllowed)\n" + ChromiumSafeStorage.probe(service: keychainService)
     }
 
-    /// The key never changes while Grok Bot stays installed, so once read it
-    /// is kept for the life of the process: one "Allow" is enough until the
-    /// next launch. A refusal is kept for a minute, so a refresh timer cannot
-    /// knock on the keychain every cycle.
-    private static let memo = KeyMemo()
-
-    final class KeyMemo: @unchecked Sendable {
-        private let lock = NSLock()
-        private var key: Data?
-        private var refusedAt: Date = .distantPast
-
-        func key(interactive: Bool, read: (Bool) -> KeychainRead) -> KeyAnswer {
-            lock.lock(); defer { lock.unlock() }
-            if let key { return .key(key) }
-            if !interactive, Date().timeIntervalSince(refusedAt) < 60 { return .refused }
-            switch read(interactive) {
-            case let .password(password):
-                guard let derived = GrokBot.deriveKey(password: password) else { return .missing }
-                key = derived
-                return .key(derived)
-            case .refused:
-                refusedAt = Date()
-                return .refused
-            case .missing:
-                return .missing
-            }
-        }
-
-        func reset() {
-            lock.lock(); key = nil; refusedAt = .distantPast; lock.unlock()
-        }
-    }
+    private static let memo = ChromiumSafeStorage.KeyMemo()
 
     /// For tests: forget the key and any refusal.
     static func resetKeyMemo() {

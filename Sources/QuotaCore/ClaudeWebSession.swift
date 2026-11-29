@@ -381,26 +381,7 @@ public enum ClaudeWebSession {
     /// database version 24 the plain text starts with a 32-byte hash of the
     /// host.
     static func decrypt(_ sealed: Data, key: Data, hashPrefixed: Bool) -> String? {
-        guard sealed.starts(with: Array("v10".utf8)) else { return nil }
-        let body = sealed.dropFirst(3)
-        guard !body.isEmpty, body.count % kCCBlockSizeAES128 == 0 else { return nil }
-        let iv = [UInt8](repeating: 0x20, count: kCCBlockSizeAES128)
-        var out = Data(count: body.count + kCCBlockSizeAES128)
-        var written = 0
-        let capacity = out.count
-        let status = out.withUnsafeMutableBytes { outBytes in
-            body.withUnsafeBytes { inBytes in
-                key.withUnsafeBytes { keyBytes in
-                    CCCrypt(
-                        CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
-                        keyBytes.baseAddress, key.count, iv,
-                        inBytes.baseAddress, body.count,
-                        outBytes.baseAddress, capacity, &written)
-                }
-            }
-        }
-        guard status == kCCSuccess else { return nil }
-        var plain = out.prefix(written)
+        guard var plain = ChromiumSafeStorage.decrypt(sealed, key: key) else { return nil }
         if hashPrefixed { plain = plain.dropFirst(32) }
         return String(data: plain, encoding: .utf8)
     }
@@ -456,55 +437,11 @@ public enum ClaudeWebSession {
 
     // MARK: Keychain
 
-    enum KeyAnswer { case key(Data), refused, missing }
+    typealias KeyAnswer = ChromiumSafeStorage.KeyAnswer
 
-    private static let keys = KeyMemo()
+    private static let keys = ChromiumSafeStorage.KeyMemo()
 
-    /// A key does not change while its app stays installed: read once, kept
-    /// for the life of the process. A refusal is kept for a minute so a
-    /// refresh timer cannot knock on the keychain every cycle.
-    final class KeyMemo: @unchecked Sendable {
-        private let lock = NSLock()
-        private var keys: [String: Data] = [:]
-        private var refusedAt: [String: Date] = [:]
-
-        func key(service: String, interactive: Bool, read: (Bool) -> GrokBot.KeychainRead) -> KeyAnswer {
-            lock.lock(); defer { lock.unlock() }
-            if let key = keys[service] { return .key(key) }
-            if !interactive, Date().timeIntervalSince(refusedAt[service] ?? .distantPast) < 60 { return .refused }
-            switch read(interactive) {
-            case let .password(password):
-                guard let derived = GrokBot.deriveKey(password: password) else { return .missing }
-                keys[service] = derived
-                return .key(derived)
-            case .refused:
-                refusedAt[service] = Date()
-                return .refused
-            case .missing:
-                return .missing
-            }
-        }
-    }
-
-    private static func readPassword(service: String, interactive: Bool) -> GrokBot.KeychainRead {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var result: AnyObject?
-        let status: OSStatus = interactive
-            ? LocalCredentials.KeychainUI.withPrompts { SecItemCopyMatching(query as CFDictionary, &result) }
-            : LocalCredentials.KeychainUI.withoutPrompts { SecItemCopyMatching(query as CFDictionary, &result) }
-        switch status {
-        case errSecSuccess:
-            guard let data = result as? Data, !data.isEmpty else { return .missing }
-            return .password(data)
-        case errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled:
-            return .refused
-        default:
-            return .missing
-        }
+    private static func readPassword(service: String, interactive: Bool) -> ChromiumSafeStorage.KeychainRead {
+        ChromiumSafeStorage.readPassword(service: service, interactive: interactive)
     }
 }

@@ -107,7 +107,7 @@ public enum QoderApp {
         // the account's, so each candidate is tried until one opens it.
         var refused = false
         for service in keychainServices {
-            switch memo.key(service: service, interactive: interactive, read: read) {
+            switch memo.key(service: service, interactive: interactive, read: { read(service, $0) }) {
             case let .key(key):
                 if let plain = decrypt(data, key: key), let signIn = parse(plain) {
                     return Lookup(state: .available, signIn: signIn)
@@ -142,133 +142,31 @@ public enum QoderApp {
             email: userField(["email", "mail"]))
     }
 
-    // MARK: Electron safeStorage (same scheme as GrokBot)
+    // MARK: Electron safeStorage
 
-    static func deriveKey(password: Data) -> Data? {
-        var key = Data(count: kCCKeySizeAES128)
-        let salt = Array("saltysalt".utf8)
-        let status = key.withUnsafeMutableBytes { keyBytes in
-            password.withUnsafeBytes { passwordBytes in
-                CCKeyDerivationPBKDF(
-                    CCPBKDFAlgorithm(kCCPBKDF2),
-                    passwordBytes.baseAddress?.assumingMemoryBound(to: CChar.self), password.count,
-                    salt, salt.count,
-                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA1), 1003,
-                    keyBytes.baseAddress?.assumingMemoryBound(to: UInt8.self), kCCKeySizeAES128)
-            }
-        }
-        return status == kCCSuccess ? key : nil
-    }
+    static func deriveKey(password: Data) -> Data? { ChromiumSafeStorage.deriveKey(password: password) }
 
-    static func decrypt(_ data: Data, key: Data) -> Data? {
-        guard data.starts(with: Array("v10".utf8)) else { return nil }
-        let body = data.dropFirst(3)
-        guard !body.isEmpty, body.count % kCCBlockSizeAES128 == 0 else { return nil }
-        let iv = [UInt8](repeating: 0x20, count: kCCBlockSizeAES128)
-        var out = Data(count: body.count + kCCBlockSizeAES128)
-        var written = 0
-        let capacity = out.count
-        let status = out.withUnsafeMutableBytes { outBytes in
-            body.withUnsafeBytes { inBytes in
-                key.withUnsafeBytes { keyBytes in
-                    CCCrypt(
-                        CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
-                        keyBytes.baseAddress, key.count, iv,
-                        inBytes.baseAddress, body.count,
-                        outBytes.baseAddress, capacity, &written)
-                }
-            }
-        }
-        guard status == kCCSuccess else { return nil }
-        return out.prefix(written)
-    }
+    static func decrypt(_ data: Data, key: Data) -> Data? { ChromiumSafeStorage.decrypt(data, key: key) }
 
-    // MARK: Keychain (same shape as GrokBot)
+    // MARK: Keychain
 
-    enum KeychainRead: Sendable {
-        case password(Data)
-        case refused
-        case missing
-    }
+    typealias KeychainRead = ChromiumSafeStorage.KeychainRead
+    typealias KeyAnswer = ChromiumSafeStorage.KeyAnswer
 
     /// The safeStorage service names Qoder has used, newest layout first.
     static let keychainServices = ["Qoder App Safe Storage", "Qoder Safe Storage"]
 
     static func readPassword(_ service: String, _ interactive: Bool) -> KeychainRead {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var result: AnyObject?
-        let status: OSStatus = interactive
-            ? LocalCredentials.KeychainUI.withPrompts { SecItemCopyMatching(query as CFDictionary, &result) }
-            : LocalCredentials.KeychainUI.withoutPrompts { SecItemCopyMatching(query as CFDictionary, &result) }
-        switch status {
-        case errSecSuccess:
-            guard let data = result as? Data, !data.isEmpty else { return .missing }
-            return .password(data)
-        case errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled:
-            return .refused
-        default:
-            return .missing
-        }
+        ChromiumSafeStorage.readPassword(service: service, interactive: interactive)
     }
-
-    enum KeyAnswer { case key(Data), refused, missing }
 
     /// `QuotaBar --qoder-keychain`: the raw answer to the read the button
     /// makes, dialog allowed, for when the button seems to do nothing.
     public static func probeKeychain() -> String {
-        var lines: [String] = []
-        for service in keychainServices {
-            let query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecReturnData as String: true,
-                kSecMatchLimit as String: kSecMatchLimitOne,
-            ]
-            var result: AnyObject?
-            let status = LocalCredentials.KeychainUI.withPrompts { SecItemCopyMatching(query as CFDictionary, &result) }
-            let message = SecCopyErrorMessageString(status, nil) as String? ?? ""
-            let found = (result as? Data).map { "\($0.count) bytes" } ?? "nothing"
-            lines.append("[\(service)] status: \(status) \(message) · read: \(found)")
-        }
-        return lines.joined(separator: "\n")
+        keychainServices.map(ChromiumSafeStorage.probe(service:)).joined(separator: "\n")
     }
 
-    /// The key never changes while Qoder stays installed, so once read it is
-    /// kept for the life of the process. A refusal is kept for a minute so a
-    /// refresh timer cannot knock on the keychain every cycle.
-    private static let memo = KeyMemo()
-
-    final class KeyMemo: @unchecked Sendable {
-        private let lock = NSLock()
-        private var keys: [String: Data] = [:]
-        private var refusedAt: Date = .distantPast
-
-        func key(service: String, interactive: Bool, read: (String, Bool) -> KeychainRead) -> KeyAnswer {
-            lock.lock(); defer { lock.unlock() }
-            if let key = keys[service] { return .key(key) }
-            if !interactive, Date().timeIntervalSince(refusedAt) < 60 { return .refused }
-            switch read(service, interactive) {
-            case let .password(password):
-                guard let derived = QoderApp.deriveKey(password: password) else { return .missing }
-                keys[service] = derived
-                return .key(derived)
-            case .refused:
-                refusedAt = Date()
-                return .refused
-            case .missing:
-                return .missing
-            }
-        }
-
-        func reset() {
-            lock.lock(); keys = [:]; refusedAt = .distantPast; lock.unlock()
-        }
-    }
+    private static let memo = ChromiumSafeStorage.KeyMemo()
 
     static func resetKeyMemo() {
         memo.reset()
