@@ -174,8 +174,9 @@ final class EdgeDockCoordinator {
     /// opens, when the docked edge is a seam between two displays.
     static let sharedEdgeDwell: Duration = .milliseconds(1500)
     /// Movement smaller than this still counts as standing still: a hand on
-    /// a mouse is never perfectly steady.
-    static let dwellJitter: CGFloat = 3
+    /// a mouse is never perfectly steady, and at 3pt the small corrections
+    /// after stopping kept restarting the wait — 1.5s felt like three.
+    static let dwellJitter: CGFloat = 10
     private var dwellTask: Task<Void, Never>?
     /// Where the pointer was when the current wait began.
     private var dwellAnchor: NSPoint?
