@@ -7,7 +7,18 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ### 2026-11-29
 
+#### Added
+
+- The notch island can rest as just the marks either side of the notch, sliding the percentage and reset time out while the pointer is on it: Settings → Notch island → "Icons only, figures on hover". Figures stay on show by default.
+- The open island has a second layout, CodexIsland: 800pt wide, providers named either side of the notch, the two halves split by a fine line, larger tiles and figures. Switch it under Settings → Notch island → Panel; Classic stays the default.
+
+#### Changed
+
+- The island opens and closes more slowly, as CodexIsland does: a softer start, settled in about half a second, with the panel's content fading in once the shape is mostly open.
+
 #### Fixed
+
+- Reading Antigravity through the agy command line, without the app installed, waited out its whole timeout when the Mac reaches Google only through a proxy and QuotaBar was opened from the Dock. agy is now handed the proxy set in QuotaBar, or the fixed one in macOS's settings.
 
 - With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens only after the pointer stands still on it for 1.5 seconds, so passing through or moving across it no longer opens it; on an outer edge it still opens at a touch.
 
