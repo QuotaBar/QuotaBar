@@ -123,18 +123,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
-        if let index = arguments.firstIndex(of: "--xsubscription-check"), index + 1 < arguments.count {
-            XSubscriptionCheck.run(directory: arguments[index + 1])
-            return
-        }
-        if let index = arguments.firstIndex(of: "--xsubscription-preview"), index + 1 < arguments.count {
-            Snapshot.xSubscriptionPreview(directory: arguments[index + 1])
-            NSApp.terminate(nil)
-        }
-        if let index = arguments.firstIndex(of: "--usage-display-preview"), index + 1 < arguments.count {
-            Snapshot.missingUsagePreview(directory: arguments[index + 1])
-            NSApp.terminate(nil)
-        }
         if let index = arguments.firstIndex(of: "--snapshot") {
             let directory = index + 1 < arguments.count ? arguments[index + 1] : "./snapshots"
             Snapshot.run(directory: directory)
@@ -201,10 +189,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Diagnostics.printProvider(arguments[index + 1])
             NSApp.terminate(nil)
         }
-        if arguments.contains("--archive-timing") {
-            Diagnostics.printArchiveTiming()
-            NSApp.terminate(nil)
-        }
         if let index = arguments.firstIndex(of: "--projects") {
             // `QuotaBar --projects [days]`: tokens per project from the logs, read now.
             let days = index + 1 < arguments.count ? Int(arguments[index + 1]) ?? 30 : 30
@@ -232,12 +216,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if arguments.contains("--grok-renewal") {
             Diagnostics.runRenewal("Grok") { await GrokCLIRenewal.trial() }
             NSApp.terminate(nil)
-        }
-        if let index = arguments.firstIndex(of: "--profile-switch-trial"), index + 1 < arguments.count {
-            // Runs on the main actor with the store, then quits; the app
-            // itself never starts.
-            Diagnostics.runProfileSwitchTrial(work: arguments[index + 1])
-            return
         }
         if arguments.contains("--credentials") {
             Diagnostics.printCredentials()

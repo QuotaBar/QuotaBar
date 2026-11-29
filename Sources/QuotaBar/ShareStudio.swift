@@ -415,10 +415,6 @@ struct ShareStudioView: View {
                 }
                 .glassAction()
             }
-            Text(L10n.t("Counted by local calendar day, cache included unless Settings says otherwise. Dollars are estimates at API prices, not a bill. Made on this Mac.", "按本地日历日统计，是否包含缓存以设置为准。金额为按 API 价格的估算，并非订阅账单。全部在本机生成。"))
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
         // Level with the card's top edge across the window.

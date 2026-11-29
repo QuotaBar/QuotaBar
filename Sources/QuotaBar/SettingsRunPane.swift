@@ -85,12 +85,6 @@ struct RunRecordsCard: View {
                      ? L10n.t("No records yet", "还没有记录")
                      : L10n.t("Reading the ledger…", "正在读取记录…"))
                     .font(.system(size: 13, weight: .medium))
-                Text(L10n.t(
-                    "Records appear as windows fill. Each reading of a window with a length and a reset time — Codex's week, Claude's 5 hours — becomes part of a run: how long it took to reach 50%, 90% and 100%, and how high it went.",
-                    "额度窗口用起来之后，这里就会出现记录。有固定长度和重置时间的窗口（比如 Codex 的一周、Claude 的 5 小时），每次读数都会汇入一轮：多久用到 50%、90% 和 100%，以及最高用到多少。"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
