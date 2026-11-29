@@ -17,7 +17,6 @@ struct ProviderCardView: View {
     /// that is under the caret too.
     var forExport = false
 
-    @State private var refreshing = false
 
     private var phase: ProviderPhase? { store.displayPhase(for: id) }
     private var snapshot: UsageSnapshot? { phase?.snapshot }
@@ -53,23 +52,10 @@ struct ProviderCardView: View {
                 // plan alone where they do not.
                 // Compact keeps the header to the name and its controls:
                 // the plan and the account are a hover or a caret away.
-                if !compact, !planChips.isEmpty {
-                    ViewThatFits(in: .horizontal) {
-                        ForEach(planChips, id: \.self) { plan in
-                            Text(plan)
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                .tracking(0.6)
-                                .foregroundStyle(.white.opacity(0.78))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        }
-                    }
+                if !compact {
                     // Where the reading came from, for providers with
                     // more than one way in.
-                    .help(snapshot?.sourceLabel.map { source in
+                    PlanChips(labels: snapshot?.chipLabels ?? [], help: snapshot?.sourceLabel.map { source in
                         [source, snapshot?.editionLabel].compactMap { $0 }.joined(separator: " · ")
                     } ?? "")
                 }
@@ -82,14 +68,7 @@ struct ProviderCardView: View {
                     }
                 }
                 if let status = store.serviceStatus[id] {
-                    if status.level.isHealthy {
-                        Circle()
-                            .fill(Color(hex: status.level.colorHex))
-                            .frame(width: 6, height: 6)
-                            .help(status.sourceNote)
-                    } else {
-                        ServiceStatusBadge(status: status, size: 10, ink: .white.opacity(0.65))
-                    }
+                    ServiceStatusMark(status: status, ink: .white.opacity(0.65))
                 }
                 // Beside the service status: the page may say all is well
                 // while this reading is hours old.
@@ -97,22 +76,7 @@ struct ProviderCardView: View {
                     NotUpdatingBadge(id: id, reason: stale.reason, fetchedAt: stale.snapshot.fetchedAt)
                 }
                 if !forExport {
-                    if refreshing || store.isLoading(id) {
-                        ProgressView()
-                            .controlSize(.mini)
-                            .frame(width: compact ? 18 : 22, height: compact ? 18 : 22)
-                            .onChange(of: store.tick) { _, _ in refreshing = false }
-                            .task {
-                                try? await Task.sleep(for: .seconds(4))
-                                refreshing = false
-                            }
-                    } else {
-                        CalloutButton(symbol: "arrow.clockwise", help: L10n.t("Refresh \(store.displayName(for: id))", "刷新 \(store.displayName(for: id))")) {
-                            refreshing = true
-                            CLIRenewal.retryOnRequest()
-                            store.refresh(id)
-                        }
-                    }
+                    ProviderRefreshButton(store: store, id: id, box: compact ? 18 : 22)
                 }
             }
             if !compact || forExport, let account = snapshot?.account, !account.isEmpty, !store.isPrivacyMasked {
@@ -123,11 +87,7 @@ struct ProviderCardView: View {
                 } else if id == .codex, !forExport {
                     CodexAccountPicker(store: store, accounts: store.codexAccounts, account: account)
                 } else {
-                    Text(account)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.4))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    AccountLine(text: account)
                 }
             }
         }
@@ -141,7 +101,7 @@ struct ProviderCardView: View {
     }
 
     private var planChips: [String] {
-        (snapshot?.chipLabels ?? []).map { $0.replacingOccurrences(of: "_", with: " ").uppercased() }
+        PlanChips.spelled(snapshot?.chipLabels ?? [])
     }
 
     // MARK: Body

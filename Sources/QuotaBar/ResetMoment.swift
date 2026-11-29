@@ -100,13 +100,7 @@ struct RefillRing: View {
     }
 
     var body: some View {
-        ZStack {
-            Circle().stroke(Color.white.opacity(0.14), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: max(0.012, min(fraction, 1)))
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
+        ArcRing(fraction: fraction, color: color, lineWidth: lineWidth)
         .onAppear {
             guard !settled else { return }
             withAnimation(Motion.animation(.timingCurve(0.22, 0.9, 0.24, 1, duration: 1.0).delay(delay))) { fraction = to }

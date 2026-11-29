@@ -121,6 +121,15 @@ enum Palette {
     static let figureRed = Color(hex: "E65F5F")
 
     /// Amber for a warning, red past it; cobalt when there is nothing to say.
+    /// A figure's colour for its alert band; `rest` below the warning one.
+    static func figure(_ level: AlertLevel, rest: Color = .white) -> Color {
+        switch level {
+        case .none: rest
+        case .warning: figureAmber
+        case .critical: figureRed
+        }
+    }
+
     static func alert(_ level: AlertLevel) -> Color {
         switch level {
         case .none: cobalt
@@ -373,18 +382,15 @@ struct QuotaRowView: View {
             case .over, .spent: return Palette.red
             case nil:
                 // No rate to judge by — a balance, a fresh window: the level.
-                if used >= 90 { return Palette.red }
-                if used >= 80 { return Palette.amber }
-                return Palette.live
+                let level = store.alertSettings.band(for: used)
+                return level == .none ? Palette.live : Palette.alert(level)
             }
         }
     }
 
     private var figureColor: Color {
         guard experience.urgencyStyle == .figure, let used else { return .white.opacity(0.6) }
-        if used >= 90 { return Palette.figureRed }
-        if used >= 70 { return Palette.figureAmber }
-        return .white
+        return Palette.figure(store.alertSettings.band(for: used))
     }
 
     @ViewBuilder

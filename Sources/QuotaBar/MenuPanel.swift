@@ -470,13 +470,9 @@ struct MenuPanelView: View {
             Text(L10n.t("No providers are on.", "还没有开启服务商。"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.white.opacity(0.7))
-            Pressable(action: { MenuPanelController.shared.close(); SettingsWindow.open() }) {
-                Text(L10n.t("Choose providers", "选择服务商"))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.white))
+            CapsuleButton(title: L10n.t("Choose providers", "选择服务商")) {
+                MenuPanelController.shared.close()
+                SettingsWindow.open()
             }
         }
         .frame(maxWidth: .infinity, minHeight: 120)

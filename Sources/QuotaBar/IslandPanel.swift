@@ -823,30 +823,12 @@ private struct IslandProviderTitle: View {
                 .layoutPriority(1)
             // One line always: plan and edition where they fit, the
             // plan alone where they do not.
-            if let chips = snapshot?.chipLabels, !chips.isEmpty {
-                ViewThatFits(in: .horizontal) {
-                    ForEach(chips, id: \.self) { plan in
-                        Text(plan.replacingOccurrences(of: "_", with: " ").uppercased())
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .tracking(0.8)
-                            .foregroundStyle(.white.opacity(0.6))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(RoundedRectangle(cornerRadius: 3).fill(.white.opacity(0.06)))
-                    }
-                }
-                .help(snapshot?.chipLabel ?? "")
-            }
+            PlanChips(labels: snapshot?.chipLabels ?? [], help: snapshot?.chipLabel ?? "")
             if let status = store.serviceStatus[id] {
                 // Not updating takes the words; a page that says all is
                 // well keeps its dot, one that does not keeps its badge.
                 if stale != nil, status.level.isHealthy {
-                    Circle()
-                        .fill(Color(hex: status.level.colorHex))
-                        .frame(width: 6, height: 6)
-                        .help(status.sourceNote)
+                    ServiceStatusMark(status: status)
                 } else {
                     ServiceStatusBadge(status: status, size: 10, ink: .white.opacity(0.5))
                 }
@@ -903,8 +885,7 @@ private struct IslandTile: View {
     /// an alert colour on an old number would still read as news.
     private var figureColor: Color {
         if stale { return .white.opacity(0.5) }
-        guard let hex = store.alertSettings.level(for: used).hex else { return .white }
-        return Color(hex: hex)
+        return Palette.figure(store.alertSettings.band(for: used))
     }
 
     private var barTint: Color { stale ? accent.opacity(0.35) : accent }
@@ -989,11 +970,7 @@ private struct IslandTile: View {
     private var ringTile: some View {
         HStack(spacing: 12) {
             ZStack {
-                Circle().stroke(Color.white.opacity(0.1), lineWidth: wide ? 8 : 6)
-                Circle()
-                    .trim(from: 0, to: max(0.01, percent / 100))
-                    .stroke(barTint, style: StrokeStyle(lineWidth: wide ? 8 : 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+                ArcRing(fraction: percent / 100, color: barTint, lineWidth: wide ? 8 : 6, track: 0.1)
                 Text(String(QuotaFormat.percent(percent).dropLast()))
                     .font(.system(size: wide ? 20 : 15, weight: .semibold, design: .monospaced))
                     .foregroundStyle(figureColor)

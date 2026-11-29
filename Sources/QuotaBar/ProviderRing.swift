@@ -65,13 +65,10 @@ struct ProviderRing: View {
             ZStack {
                 Circle()
                     .fill(Color.white.opacity(selected ? 0.14 : 0.08))
-                Circle()
-                    .stroke(Color.white.opacity(0.14), lineWidth: 3)
                 if let percent {
-                    Circle()
-                        .trim(from: 0, to: max(0.012, min(mode.shownPercent(fromUsed: percent), 100) / 100))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+                    ArcRing(fraction: mode.shownPercent(fromUsed: percent) / 100, color: tint, lineWidth: 3)
+                } else {
+                    Circle().stroke(Color.white.opacity(0.14), lineWidth: 3)
                 }
                 // Always-dark surface: force the mark light rather than
                 // leaving it to resolve against the system appearance.
@@ -125,7 +122,6 @@ struct ProviderCallout: View {
     /// The refresh button becomes a spinner until the store's next tick —
     /// the sign the owner asked for that the press did something — or for
     /// four seconds, whichever comes first.
-    @State private var refreshing = false
     /// How many days the back face covers: 7, 14 or 30, picked at its foot.
     @State private var range = 14
 
@@ -182,41 +178,12 @@ struct ProviderCallout: View {
                     .layoutPriority(1)
                 // One line always: "ALLEGRO · 国际版" where it fits, the
                 // plan alone where it does not.
-                if !planChips.isEmpty {
-                    ViewThatFits(in: .horizontal) {
-                        ForEach(planChips, id: \.self) { plan in
-                            Text(plan)
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                .tracking(0.6)
-                                .foregroundStyle(.white.opacity(0.78))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        }
-                    }
-                    .help(phase?.snapshot?.chipLabel ?? "")
-                }
+                PlanChips(labels: phase?.snapshot?.chipLabels ?? [], help: phase?.snapshot?.chipLabel ?? "")
                 Spacer(minLength: Design.space2)
                 if let snapshot = phase?.snapshot {
                     CreditExpiryBadge(snapshot: snapshot, compact: true)
                 }
-                if refreshing {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(width: 22, height: 22)
-                        .onChange(of: store.tick) { _, _ in refreshing = false }
-                        .task {
-                            try? await Task.sleep(for: .seconds(4))
-                            refreshing = false
-                        }
-                } else {
-                    CalloutButton(symbol: "arrow.clockwise", help: L10n.t("Refresh \(store.displayName(for: id))", "刷新 \(store.displayName(for: id))")) {
-                        refreshing = true
-                        store.refresh(id)
-                    }
-                }
+                ProviderRefreshButton(store: store, id: id)
                 // Only where there is something behind: a provider without
                 // local logs has nothing to show but its readings, and a
                 // chart of twenty-four identical bars said so at length.
@@ -386,10 +353,7 @@ struct ProviderCallout: View {
     /// pin, and a pinned surface shows this provider and nothing else.
     private var pinRow: some View {
         VStack(alignment: .leading, spacing: Design.space1 + 2) {
-            Text(L10n.t("PIN TO", "钉到"))
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .tracking(0.6)
-                .foregroundStyle(.white.opacity(0.55))
+            CapsLabel(L10n.t("PIN TO", "钉到"))
             HStack(spacing: Design.space1 + 2) {
                 pinChip(L10n.t("Menu bar", "菜单栏"), on: store.selected.map(store.displayProvider) == id) {
                     store.selected = store.selected.map(store.displayProvider) == id ? nil : id
@@ -434,20 +398,11 @@ struct ProviderCallout: View {
         QuotaRowView(store: store, id: id, window: window, place: .dock)
     }
 
-    /// "Pro_plus" → "PRO PLUS", "pro" → "PRO". Providers spell their tiers
-    /// every way; the chip spells them one way. The edition rides along.
-    private var planChips: [String] {
-        (phase?.snapshot?.chipLabels ?? []).map { $0.replacingOccurrences(of: "_", with: " ").uppercased() }
-    }
-
     // MARK: Back: usage
 
     private func usageFigure(_ label: String, _ value: String, _ cost: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased())
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .tracking(0.6)
-                .foregroundStyle(.white.opacity(0.55))
+            CapsLabel(label)
             Text(value)
                 .font(.system(size: 15, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.white)

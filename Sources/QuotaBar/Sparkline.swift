@@ -262,7 +262,7 @@ struct ResetCreditsRow: View {
         HStack(spacing: Design.space2) {
             Image(systemName: "arrow.clockwise.circle")
                 .foregroundStyle(accent)
-            Text(L10n.t("Early resets", "限额重置额度"))
+            Text(L10n.t("Early resets", "限额重置次数"))
                 .font(.callout.weight(.medium))
             Spacer()
             if let earned = credits.totalEarned, earned > credits.available {

@@ -133,14 +133,6 @@ struct ClaudeAccountPicker: View {
 
     var body: some View { menu }
 
-    private var plain: some View {
-        Text(account)
-            .font(.system(size: 10, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.4))
-            .lineLimit(1)
-            .truncationMode(.middle)
-    }
-
     private var options: [ClaudeSignInsModel.Option] {
         signIns.options(
             selected: store.claudeCardService,
@@ -168,12 +160,7 @@ struct ClaudeAccountPicker: View {
             Divider()
             Button(L10n.t("Manage accounts…", "管理账号／添加账号…")) { SettingsWindow.open(provider: .claude) }
         } label: {
-            // One run of text, so the arrow cannot land before the address.
-            (Text(account) + Text(source.map { " · \($0)" } ?? "") + Text(" ") + Text(Image(systemName: "chevron.down")).font(.system(size: 8, weight: .semibold)))
-                .font(.system(size: 10, design: .monospaced))
-                .lineLimit(1)
-                .truncationMode(.middle)
-            .foregroundStyle(.white.opacity(0.4))
+            AccountLine(text: account + (source.map { " · \($0)" } ?? ""), caret: true)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -295,11 +282,6 @@ struct ClaudeSignInsSettings: View {
                         .glassAction(compact: true)
                 }
             }
-            Text(L10n.t(
-                "The list shows the account Claude actually signed in to; notes are labels only. Choose a different account in the browser; the list updates after login. Check accounts refreshes manually. Remove an entry to stop reading it.",
-                "上方显示 Claude 实际登录的账号，备注只是标记。请在浏览器里选择另一个账号，登录完成后列表会自动更新；也可点击「检查账号」手动刷新。移除后不再读取或提示这项登录。"))
-                .font(.system(size: 11)).foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .task {
             await store.readClaudeSignIns()

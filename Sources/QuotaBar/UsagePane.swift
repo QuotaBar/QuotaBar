@@ -740,10 +740,10 @@ struct ResetCalendarCard: View {
                 .truncationMode(.tail)
             Spacer(minLength: Design.space2)
             if let used = entry.window.usedPercent {
-                let shown = QuotaFormat.percent(store.meterMode.shownPercent(fromUsed: used))
-                Text(store.meterMode == .remaining ? L10n.t("\(shown) left", "剩余 \(shown)") : L10n.t("\(shown) used", "已用 \(shown)"))
+                let level = store.alertSettings.band(for: used)
+                Text(store.meterMode.figureText(fromUsed: used))
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(used >= 90 ? Color(hex: "E5484D") : used >= 70 ? Color(hex: "F5A524") : .secondary)
+                    .foregroundStyle(level == .none ? .secondary : Palette.alert(level))
             }
         }
     }

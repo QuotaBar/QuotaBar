@@ -150,22 +150,14 @@ struct CodexAccountPicker: View {
                         set: { on in if on { store.useCodexAccount(saved.id) } }))
                 }
             } label: {
-                (Text(account) + Text(" ") + Text(Image(systemName: "chevron.down")).font(.system(size: 8, weight: .semibold)))
-                    .font(.system(size: 10, design: .monospaced))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .foregroundStyle(.white.opacity(0.4))
+                AccountLine(text: account, caret: true)
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
             .help(L10n.t("Switch Codex account", "切换 Codex 账号"))
         } else {
-            Text(account)
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.4))
-                .lineLimit(1)
-                .truncationMode(.middle)
+            AccountLine(text: account)
         }
     }
 }
@@ -246,12 +238,6 @@ struct CodexAccountsSettings: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Text(L10n.t(
-                "Sign in to each account with `codex login`, then save it here. Switching rewrites ~/.codex/auth.json and keeps the account you leave, so nothing needs signing in twice. Saved sign-ins stay in this Mac's keychain.",
-                "用 `codex login` 依次登录每个账号，登录后在这里保存。切换会改写 ~/.codex/auth.json，并自动保存你离开的那个账号，不用重复登录。保存的登录信息只存在这台 Mac 的钥匙串里。"))
-                .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .task { await accounts.reload() }
     }

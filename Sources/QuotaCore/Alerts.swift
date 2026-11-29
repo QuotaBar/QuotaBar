@@ -57,6 +57,15 @@ public struct AlertSettings: Codable, Equatable, Sendable {
         if percent >= Double(bounds.warning) { return .warning }
         return .none
     }
+
+    /// The same bands for a figure's colour, whether or not notifications
+    /// are on: switching them off should not take the red off a nearly
+    /// spent quota.
+    public func band(for percent: Double) -> AlertLevel {
+        var shown = self
+        shown.enabled = true
+        return shown.level(for: percent)
+    }
 }
 
 // MARK: - Low quota
