@@ -187,7 +187,7 @@ Server moves, the website, and build or release scripts don't change the app its
 
 #### Fixed
 
-- The closed island is narrower: each side is the mark and a column — the percentage over the time to reset — instead of a row, after codex-island. The side is 88pt, from 132.
+- The closed island is narrower: each side is the mark and a column — the percentage over the time to reset — instead of a row. The side is 88pt, from 132.
 - The hint over the menu-bar icon could stay up on the desktop, on any display: the system's tooltip is dismissed by a mouse-exit that never arrives when the icon resizes under the pointer or the pointer crosses to another display. It is now drawn by QuotaBar and goes when the pointer is anywhere but over the icon, on a click, when the displays change, or after eight seconds.
 - Choosing an account on the arrow or the bar of the Claude card no longer touches the Codex card, and the other way round: each card keeps its own choice, and the arrow no longer makes a profile named after a Claude address (which showed Claude's addresses on the Codex card). The Codex arrow now shows which account the card reads, not only the CLI's, and picking one no longer signs the CLI in as it. Profiles the beta made that way are removed on launch, keeping the sign-in in use. The dock's cards show a bar of their own provider's accounts when there are two or more.
 
@@ -205,7 +205,7 @@ Server moves, the website, and build or release scripts don't change the app its
 
 - The list under the Claude card's arrow names a sign-in whose token has run out by its address, read from the `.claude.json` of its config dir, instead of "Organization 2".
 - On a display with no notch the opened island has the same notch-wide gap between its two columns as the closed strip, and Codex's row carries the same OpenAI knot, taken from theSVG.
-- On the island, Codex is drawn as OpenAI's knot in Codex's blue instead of the gradient cloud, like codex-island. The other places Codex's mark appears are unchanged.
+- On the island, Codex is drawn as OpenAI's knot in Codex's blue instead of the gradient cloud. The other places Codex's mark appears are unchanged.
 - On a display with no notch the island is no longer a separate pill: it is the same strip as on a notched Mac — a figure either side, with a notch's worth of black between them — at the same width and with the same rounded corners.
 - The Claude card's list under its arrow, now headed "Accounts", is one line per account — the email, the plan and which one is on the card — with the others' limits on a single line below, instead of four.
 - The menu-bar panel no longer has the profile switch bar across its top; the arrow after the account on the Claude and Codex cards does the choosing.
@@ -526,7 +526,7 @@ Server moves, the website, and build or release scripts don't change the app its
 - Check now in Settings → Updates is an outlined button like Refresh now; the filled style is kept for steps that change something, such as installing, saving or signing in.
 - The acknowledgements list in Settings → About drops its arrows, like the links above it.
 - The Closest to the limit desktop card lists from just under its title, rather than centring the list and leaving a gap above it.
-- The open island shows the plan's own windows and leaves out a single model's limit such as GPT-5.3-Codex-Spark: Codex Plus shows its 5-hour and weekly bars, Pro its weekly bar alone, as codex-island does. A provider that only reports per-model limits still shows them.
+- The open island shows the plan's own windows and leaves out a single model's limit such as GPT-5.3-Codex-Spark: Codex Plus shows its 5-hour and weekly bars, Pro its weekly bar alone. A provider that only reports per-model limits still shows them.
 - In the open island a provider with a single window, such as Codex Pro's week, has its bar across the whole column, ending where a pair of tiles ends; Ring and Numeric tiles sit against the left edge under the provider's title rather than centred.
 
 #### Fixed
@@ -539,7 +539,7 @@ Server moves, the website, and build or release scripts don't change the app its
 
 #### Added
 
-- With the island or the edge dock folded, a quota down to its last 15% makes the outline flash, brightening and dimming, as codex-island does: amber within 15%, red within 5%, and it stops once the quota refills. It goes by the whole percentage shown on screen and ignores the alert thresholds and the notification switch; with Reduce Animations on, the outline stays lit instead of flashing.
+- With the island or the edge dock folded, a quota down to its last 15% makes the outline flash, brightening and dimming: amber within 15%, red within 5%, and it stops once the quota refills. It goes by the whole percentage shown on screen and ignores the alert thresholds and the notification switch; with Reduce Animations on, the outline stays lit instead of flashing.
 
 #### Style
 
@@ -709,7 +709,7 @@ Server moves, the website, and build or release scripts don't change the app its
 - New diagnostic command `QuotaBar --provider <provider>` fetches one provider's reading on its own.
 - Desktop cards, several at once: six new styles — big figure, gauge, spend trend, day by day, provider grid, closest first — plus the original classic style. Each card can be small, medium or large, show a chosen provider or spend source, and remembers its own position. Right-click a card to change its style, size or provider, add a card or remove it; double-click to open the panel. The desktop widget section in Settings becomes a list of cards, with "Add a card" and "Restore the default pair". If the desktop widget was on, it is replaced in place by the default pair: a big figure for the main provider with a spend trend below.
 - "Refresh Everything" in the panel footer rereads every provider, service status and local logs, and reloads sign-in credentials, with a spinner while it runs. ⌘R and Refresh in the options menu do the same; the button at the top right of a single card still refreshes just that provider.
-- The About page is redone: GitHub and X links with their own brand marks, a mail link to hello@quota.bar, a short description of the app, and at the bottom the update date, a link to the changelog, the requirement (macOS 14 or later), © 2026 QuotaBar and the MIT licence. "Your data" lists every address the app connects to; new "Acknowledgements" credit the authors and licences of codex-island, OpenUsage, CodexBar, theSVG and the Sora font; a closing trademark note says QuotaBar isn't affiliated with any provider, GitHub or X. The tagline matches the website: "Every AI coding limit, at a glance".
+- The About page is redone: GitHub and X links with their own brand marks, a mail link to hello@quota.bar, a short description of the app, and at the bottom the update date, a link to the changelog, the requirement (macOS 14 or later), © 2026 QuotaBar and the MIT licence. "Your data" lists every address the app connects to; new "Acknowledgements" credit the authors and licences of the open-source projects, icon library and Sora font it draws on; a closing trademark note says QuotaBar isn't affiliated with any provider, GitHub or X. The tagline matches the website: "Every AI coding limit, at a glance".
 - Reset moments: when a window such as the 5-hour or weekly one resets, QuotaBar rereads that provider right at the reset time instead of waiting for the next scheduled refresh (if the provider hasn't rolled over yet it retries each minute, up to 3 times). Colours always follow the provider — Claude orange, Codex blue — while the menu bar stays black and white.
 - Reset moments · menu bar icon: the meter refills smoothly, the button glows briefly underneath, and a highlight sweeps across the icon from left to right.
 - Reset moments · edge dock: the dock slides out, a light arc in the provider's colour sweeps that ring full and sends two ripples outward, and the ring swells slightly. A "Just reset" card slides out beside it, the percentage left rolling to its new value and the bar filling, noting how little was left before. It closes after about 3 seconds, or stays while the pointer is over it.
