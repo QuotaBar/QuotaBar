@@ -100,8 +100,8 @@ final class EdgeDockCoordinator {
     func hide() {
         collapseTask?.cancel()
         collapseTask = nil
-        dwellTask?.cancel()
-        dwellTask = nil
+        cancelDwell()
+        openedByPointer = false
         for monitor in mouseMonitors { NSEvent.removeMonitor(monitor) }
         mouseMonitors = []
         panel?.orderOut(nil)
@@ -139,10 +139,18 @@ final class EdgeDockCoordinator {
             let inside = live.contains(point)
             if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
             if !open, self.handleZone.contains(point) {
-                self.reachHandle()
+                self.reachHandle(at: point)
             } else {
-                self.dwellTask?.cancel()
-                self.dwellTask = nil
+                self.cancelDwell()
+            }
+            // Opened by the pointer: once it is off the strip and off the
+            // card, fold — even when SwiftUI's hover missed the leave, which
+            // it does after a leave it reported too early.
+            if self.openedByPointer, self.expanded, !self.alwaysVisible, !inside,
+               self.collapseTask == nil, !self.calloutHovered,
+               !(self.calloutPanel?.isVisible == true && self.calloutPanel?.frame.contains(point) == true),
+               let apply = self.applyExpanded {
+                self.setExpanded(false, apply: apply)
             }
         }
         mouseMonitors = MouseThrough.monitors(update: update)
@@ -162,35 +170,57 @@ final class EdgeDockCoordinator {
         return zone.intersection(screen.frame)
     }
 
-    /// How long the pointer has to rest on the handle before it opens, when
-    /// the docked edge is a seam between two displays.
-    static let sharedEdgeDwell: Duration = .seconds(1)
+    /// How long the pointer has to stand still on the handle before it
+    /// opens, when the docked edge is a seam between two displays.
+    static let sharedEdgeDwell: Duration = .milliseconds(1500)
+    /// Movement smaller than this still counts as standing still: a hand on
+    /// a mouse is never perfectly steady.
+    static let dwellJitter: CGFloat = 3
     private var dwellTask: Task<Void, Never>?
+    /// Where the pointer was when the current wait began.
+    private var dwellAnchor: NSPoint?
+    /// The strip is open because the pointer reached the handle, so the
+    /// pointer leaving is what folds it.
+    private var openedByPointer = false
 
     /// The pointer reached the folded handle. On a real screen edge that is
     /// intent, and it opens at once. On an edge shared with another display
-    /// the pointer passes through on every trip between the two, so it
-    /// opens only once the pointer has stayed — the way the Dock waits for a
-    /// push on a multi-display setup.
-    private func reachHandle() {
+    /// the pointer passes through on every trip between the two, so it opens
+    /// only once the pointer has stood still there — any movement starts the
+    /// wait again.
+    private func reachHandle(at point: NSPoint) {
         guard let screen = Self.hostScreen,
               Self.edgeIsShared(screen: screen, edge: ConfigStore.shared.dockEdge, span: handleFrame)
         else {
-            dwellTask?.cancel()
-            dwellTask = nil
+            Self.trace("reachHandle: outer edge, open now")
+            cancelDwell()
+            openedByPointer = true
             openFromHandle?()
             return
         }
-        guard dwellTask == nil else { return }
+        if dwellTask != nil, let anchor = dwellAnchor,
+           hypot(point.x - anchor.x, point.y - anchor.y) < Self.dwellJitter { return }
+        Self.trace("reachHandle: shared edge, waiting for stillness at \(point)")
+        dwellTask?.cancel()
+        dwellAnchor = point
         dwellTask = Task { [weak self] in
             try? await Task.sleep(for: Self.sharedEdgeDwell)
             guard let self, !Task.isCancelled else { return }
             self.dwellTask = nil
+            self.dwellAnchor = nil
             // A pointer that came to rest sends no more moves; check it here.
             guard !self.expanded, !self.alwaysVisible,
                   self.handleZone.contains(NSEvent.mouseLocation) else { return }
+            Self.trace("reachHandle: still, open")
+            self.openedByPointer = true
             self.openFromHandle?()
         }
+    }
+
+    private func cancelDwell() {
+        dwellTask?.cancel()
+        dwellTask = nil
+        dwellAnchor = nil
     }
 
     /// Whether another display touches `screen` along the docked edge, level
@@ -438,7 +468,16 @@ final class EdgeDockCoordinator {
             try? await Task.sleep(for: .milliseconds(320))
             // The pointer went to the card, not away: stay open.
             guard !Task.isCancelled, self?.calloutHovered != true else { return }
+            // SwiftUI reports a leave while the strip grows under a pointer
+            // that is resting on it — the shared-edge dwell opens it under a
+            // still pointer. Still over the strip is not gone.
+            if let self, let panel = self.panel, panel.frame.contains(NSEvent.mouseLocation) {
+                Self.trace("collapse skipped: pointer still over the strip")
+                self.collapseTask = nil
+                return
+            }
             self?.expanded = false
+            self?.openedByPointer = false
             apply(false)
             self?.hideCallout()
             self?.refreshMouseThrough?()

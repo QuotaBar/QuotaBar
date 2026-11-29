@@ -9,7 +9,7 @@ Server moves, the website, and build or release scripts don't change the app its
 
 #### Fixed
 
-- With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens after the pointer rests on it for a second, so passing through no longer opens it; on an outer edge it still opens at a touch.
+- With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens only after the pointer stands still on it for 1.5 seconds, so passing through or moving across it no longer opens it; on an outer edge it still opens at a touch.
 
 ## 0.6.5 · 2026-11-28
 
