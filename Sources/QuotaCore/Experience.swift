@@ -284,8 +284,9 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     /// The island opens when the pointer rests on it; off, only a click does.
     public var islandOpensOnHover: Bool = true
     /// At rest the island shows only the marks either side of the notch; the
-    /// figures slide out while the pointer is on it, after codex-island.
-    public var islandIconsOnly: Bool = false
+    /// figures slide out while the pointer is on it, after codex-island. The
+    /// default: the owner wants the island as quiet as it can be.
+    public var islandIconsOnly: Bool = true
     /// The open panel laid out as codex-island's: 800pt wide, the providers
     /// named either side of the notch, two halves with no gap for the notch,
     /// taller tiles. Off, the classic two columns round the notch.

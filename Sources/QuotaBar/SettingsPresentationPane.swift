@@ -47,8 +47,9 @@ struct PresentationPane: View {
                     isOn: Binding(
                         get: { store.experience.islandSweepAlways },
                         set: { value in store.updateExperience { $0.islandSweepAlways = value } }))
-                .disabled(!store.experience.islandGlow)
-                .opacity(!store.experience.islandGlow ? 0.45 : 1)
+                // Marks only, the light runs on hover alone.
+                .disabled(!store.experience.islandGlow || store.experience.islandIconsOnly)
+                .opacity(!store.experience.islandGlow || store.experience.islandIconsOnly ? 0.45 : 1)
                 SettingToggle(
                     L10n.t("Open on hover", "悬停时展开"),
                     caption: L10n.t(

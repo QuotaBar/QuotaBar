@@ -491,8 +491,7 @@ struct IslandView: View {
                     // sweep is motion, and motion with nothing happening is
                     // what kept a core busy (issue #5).
                     ambient: !expanded,
-                    sweeping: !expanded && !bridge.occluded && !Motion.reduced
-                        && (store.experience.islandSweepAlways || glowEvent))
+                    sweeping: !expanded && !bridge.occluded && !Motion.reduced && sweepWanted)
             }
             // The flash is light on the outline too: Glow off means no
             // coloured outline at all, not a dimmer one.
@@ -650,6 +649,14 @@ struct IslandView: View {
     /// flight, the pointer on the island, a banner, or a quota near its end.
     private var glowEvent: Bool {
         hovering || bridge.banner != nil || store.islandShown.contains { store.isLoading($0) } || store.isComputingCost || severity != .none || lowQuota != .none
+    }
+
+    /// Marks only, the light runs while the figures are out and at no other
+    /// time: a strip of two marks with a light round it was not quiet. With
+    /// the figures always out, as before: always if set, else on an event.
+    private var sweepWanted: Bool {
+        if store.experience.islandIconsOnly { return bridge.peeking }
+        return store.experience.islandSweepAlways || glowEvent
     }
 
     private var lowQuota: AlertLevel { store.islandLowQuota }

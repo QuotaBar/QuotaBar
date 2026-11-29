@@ -3,6 +3,15 @@
 New features, style changes and fixes in the QuotaBar app, newest first by version and day.
 Server moves, the website, and build or release scripts don't change the app itself and aren't recorded here.
 
+## Unreleased
+
+### 2026-11-29
+
+#### Changed
+
+- The notch island now rests as just the marks either side of the notch by default, sliding the percentage and reset time out while the pointer is on it; to keep the figures on show, turn off "Icons only, figures on hover" under Settings → Presentation → Notch island.
+- With marks only, the light around the outline runs only while the pointer is on the island and the figures are out, and no longer at other times; "Light always running" is unavailable in this mode.
+
 ## 0.6.8 · 2026-11-29
 
 ### 2026-11-29
