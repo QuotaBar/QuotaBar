@@ -50,9 +50,31 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.5** (2026-11-28) · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.7** (2026-11-29) · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-11-29</b> · 0.6.7 · 5 added · 1 changed · 2 fixed</summary>
+
+**Added**
+
+- The notch island can rest as just the marks either side of the notch, sliding the percentage and reset time out while the pointer is on it: Settings → Notch island → "Icons only, figures on hover". Figures stay on show by default.
+- The open island has a second layout, CodexIsland: 800pt wide, providers named either side of the notch, the two halves split by a fine line, larger tiles and figures. Switch it under Settings → Notch island → Panel; Classic stays the default.
+- Twelve more providers, each marked Experimental until a live account confirms it: Claude Platform (the Claude Console's API balance, its grants and this month's spend), OpenAI API (the organization's balance; with an Admin key, spend, requests and tokens too), Trae CN, SiliconFlow, Cline, Kilo Code, Zed, Warp, JetBrains AI, Augment, Amp and Factory Droid. Those that can read a sign-in on this Mac (Trae, Cline, Kilo, Zed, JetBrains, Augment, Amp, Droid) need nothing pasted.
+- A provider read by key or cookie can keep several keys — a company key and a personal one: add and name them under Settings → Providers → More keys. The card's arrow lists what each has left, and Use has the card read that one.
+- Four accounts or keys and more become a compact list: the one in use as before, every other one a line, the closest to its limit first, red under 10% left and amber under 50%, a star on the one with the most left; more than one with plenty left fold into a line until clicked. Codex's kept accounts do the same.
+
+**Changed**
+
+- The island opens and closes more slowly, as CodexIsland does: a softer start, settled in about half a second, with the panel's content fading in once the shape is mostly open.
+
+**Fixed**
+
+- Reading Antigravity through the agy command line, without the app installed, waited out its whole timeout when the Mac reaches Google only through a proxy and QuotaBar was opened from the Dock. agy is now handed the proxy set in QuotaBar, or the fixed one in macOS's settings.
+- With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens only after the pointer stands still on it for 1.5 seconds, so passing through or moving across it no longer opens it, and a click on the handle opens it at once; on an outer edge it still opens at a touch.
+
+</details>
+
+<details>
 <summary><b>2026-11-28</b> · 0.6.5 · 1 changed</summary>
 
 **Changed**
@@ -73,16 +95,6 @@ Latest release **0.6.5** (2026-11-28) · [full changelog](CHANGELOG.en.md)
 - Once a Claude or Grok sign-in had run out and one renewal failed, every refresh for the next half hour showed old figures. A failed renewal is now tried again after 5 minutes, and the refresh button (the panel's or a card's) has it tried again after 1 minute at the soonest.
 - A rate-limited Claude sign-in was asked again at every refresh, which kept the limit up. It is now left alone for 5 minutes, with the last figures kept; and for the first minute after the Mac wakes, automatic refreshes leave Claude alone too. Your own refresh still reads.
 - When the X subscription's shared usage failed to read once, the card's figure was replaced by an empty bar. The last figure read now stays, marked as not updated this time.
-
-</details>
-
-<details>
-<summary><b>2026-11-21</b> · 0.6.4 · 2 fixed</summary>
-
-**Fixed**
-
-- With Glow turned off, the notch island's outline still flashed amber or red when a quota was nearly out. Glow off now means no coloured outline at all.
-- The menu panel's Compact density looked almost the same as Regular. Compact now puts each quota window on one line (name, bar, percentage, time to reset) and keeps only the provider's name in the card header, with the plan and account on hover over the name, so many providers fit without scrolling.
 
 </details>
 
