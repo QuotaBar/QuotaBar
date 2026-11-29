@@ -286,6 +286,10 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     /// At rest the island shows only the marks either side of the notch; the
     /// figures slide out while the pointer is on it, after codex-island.
     public var islandIconsOnly: Bool = false
+    /// The open panel laid out as codex-island's: 800pt wide, the providers
+    /// named either side of the notch, two halves with no gap for the notch,
+    /// taller tiles. Off, the classic two columns round the notch.
+    public var islandWidePanel: Bool = false
     public var islandChart: IslandChartStyle = .stepped
     /// The desktop card lists the provider closest to its limit first.
     public var widgetSortsByUrgency: Bool = false
@@ -381,7 +385,7 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case resetTimeFormat, clockStyle, alwaysShowPace, urgencyStyle, tokenCounting, currency
         case panelDensity, showSpendCard, panelTranslucent, spendMetric, expandedCards, welcomeDismissed, providersDetected
-        case reduceMotion, islandGlow, islandSweepAlways, islandAutoPeek, islandOpensOnHover, islandIconsOnly, islandChart, widgetSortsByUrgency
+        case reduceMotion, islandGlow, islandSweepAlways, islandAutoPeek, islandOpensOnHover, islandIconsOnly, islandWidePanel, islandChart, widgetSortsByUrgency
         case deskCards, deskCardsMigrated
         case hideWhenSharing, hotkey, paceAlerts, localAPI, iCloudSync, proxy, betaUpdates
         case resetEffects, resetNotify, resetCreditNotify, resetCreditLastCall, resetCreditNotified, hiddenProviders, cardWindows, cardWindowsKnown, hiddenWindows
@@ -422,6 +426,7 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
         islandAutoPeek = value(.islandAutoPeek, d.islandAutoPeek)
         islandOpensOnHover = value(.islandOpensOnHover, d.islandOpensOnHover)
         islandIconsOnly = value(.islandIconsOnly, d.islandIconsOnly)
+        islandWidePanel = value(.islandWidePanel, d.islandWidePanel)
         islandChart = choice(.islandChart, d.islandChart)
         widgetSortsByUrgency = value(.widgetSortsByUrgency, d.widgetSortsByUrgency)
         deskCards = value(.deskCards, d.deskCards)

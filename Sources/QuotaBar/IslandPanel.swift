@@ -29,15 +29,44 @@ enum IslandPanelLayout {
 
     static func headerHeight(notch: CGFloat) -> CGFloat { max(32, notch) }
 
-    static func width(notchWidth: CGFloat?) -> CGFloat {
-        columnWidth * 2 + (notchWidth ?? columnGap) + horizontalInset * 2
+    // codex-island's panel: 800pt across, the two halves meeting in the
+    // middle with no room left for the notch, 120pt tiles. The first row's
+    // providers are named in the header, either side of the notch.
+    static let wideWidth: CGFloat = 800
+    static let wideTileHeight: CGFloat = 120
+    /// A provider's title row and the gap under it, above a later row's tile.
+    static let titleHeight: CGFloat = 28
+
+    static func tileHeight(wide: Bool) -> CGFloat { wide ? wideTileHeight : tileHeight }
+
+    static func width(notchWidth: CGFloat?, wide: Bool = false) -> CGFloat {
+        let classic = columnWidth * 2 + (notchWidth ?? columnGap) + horizontalInset * 2
+        return wide ? max(wideWidth, (notchWidth ?? 0) + 2 * columnWidth) : classic
     }
 
-    static func height(rows: Int, notch: CGFloat) -> CGFloat {
+    /// One half of the wide panel.
+    static func wideColumnWidth(notchWidth: CGFloat?) -> CGFloat {
+        (width(notchWidth: notchWidth, wide: true) - horizontalInset * 2) / 2
+    }
+
+    static func height(rows: Int, notch: CGFloat, wide: Bool = false) -> CGFloat {
         let rows = max(1, rows)
-        return headerHeight(notch: notch)
-            + bodyTop + bodyBottom + CGFloat(rows) * rowHeight + CGFloat(rows - 1) * rowGap
-            + footerHeight
+        let body = wide
+            ? wideTileHeight + CGFloat(rows - 1) * (rowGap + titleHeight + wideTileHeight)
+            : CGFloat(rows) * rowHeight + CGFloat(rows - 1) * rowGap
+        return headerHeight(notch: notch) + bodyTop + bodyBottom + body + footerHeight
+    }
+}
+
+private struct IslandTileHeightKey: EnvironmentKey {
+    static let defaultValue = IslandPanelLayout.tileHeight
+}
+
+extension EnvironmentValues {
+    /// How tall a tile is in the panel on show: 76pt classic, 120pt wide.
+    var islandTileHeight: CGFloat {
+        get { self[IslandTileHeightKey.self] }
+        set { self[IslandTileHeightKey.self] = newValue }
     }
 }
 
@@ -107,9 +136,13 @@ struct IslandPanel: View {
     private var left: [ProviderID] { store.islandColumns.left }
     private var right: [ProviderID] { store.islandColumns.right }
 
+    private var wide: Bool { store.experience.islandWidePanel }
+
     var body: some View {
         VStack(spacing: 0) {
-            header
+            Group {
+                if wide { wideHeader } else { header }
+            }
                 .frame(height: IslandPanelLayout.headerHeight(notch: notch?.height ?? 0))
             Group {
                 if page == .overview {
@@ -117,6 +150,18 @@ struct IslandPanel: View {
                         // Centred when a second row of tiles leaves it room.
                         .frame(maxHeight: .infinity)
                         .transition(.chartSwap)
+                } else if wide {
+                    let half = IslandPanelLayout.wideColumnWidth(notchWidth: notch?.notchWidth)
+                    HStack(alignment: .top, spacing: 0) {
+                        column(left)
+                            .padding(.horizontal, 12)
+                            .frame(width: half, alignment: .topLeading)
+                        column(right)
+                            .padding(.horizontal, 12)
+                            .frame(width: half, alignment: .topLeading)
+                    }
+                    .overlay { midline.allowsHitTesting(false) }
+                    .transition(.chartSwap)
                 } else {
                     HStack(alignment: .top, spacing: 0) {
                         column(left)
@@ -142,6 +187,7 @@ struct IslandPanel: View {
             footer
                 .frame(height: IslandPanelLayout.footerHeight)
         }
+        .environment(\.islandTileHeight, IslandPanelLayout.tileHeight(wide: wide))
         // Over the right column, just above the note that opens it, and no
         // taller than the panel above the footer: the panel cannot scroll.
         .overlay(alignment: .bottomTrailing) {
@@ -224,21 +270,73 @@ struct IslandPanel: View {
         .foregroundStyle(.white.opacity(0.7))
     }
 
+    /// The wide panel's header: the first provider of each half named
+    /// either side of the notch, mark on the outside, as codex-island's.
+    private var wideHeader: some View {
+        HStack(spacing: 0) {
+            wideTitle(left.first, leading: true)
+            Color.clear.frame(width: notch?.notchWidth ?? IslandPanelLayout.columnGap)
+            wideTitle(right.first, leading: false)
+            if page == .overview {
+                CalloutButton(symbol: "square.and.arrow.up", help: L10n.t("Share usage card", "分享用量卡片")) {
+                    ShareStudio.open(store: store)
+                }
+                .padding(.leading, 8)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func wideTitle(_ id: ProviderID?, leading: Bool) -> some View {
+        if let id {
+            HStack(spacing: 8) {
+                if leading {
+                    IslandGlyph(id: id, size: 18, tint: Color(hex: id.accentHex))
+                } else {
+                    Spacer(minLength: 0)
+                }
+                IslandProviderTitle(store: store, id: id, font: .system(size: 13, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if leading {
+                    Spacer(minLength: 0)
+                } else {
+                    IslandGlyph(id: id, size: 18, tint: Color(hex: id.accentHex))
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity)
+        } else {
+            Color.clear.frame(maxWidth: .infinity)
+        }
+    }
+
+    /// The fine line where the wide panel's halves meet.
+    private var midline: some View {
+        Rectangle()
+            .fill(LinearGradient(colors: [.clear, .white.opacity(0.06), .clear], startPoint: .top, endPoint: .bottom))
+            .frame(width: 1)
+            .padding(.vertical, 8)
+    }
+
     // MARK: Columns
 
     @ViewBuilder
     private func column(_ ids: [ProviderID]) -> some View {
+        let tile = IslandPanelLayout.tileHeight(wide: wide)
         VStack(alignment: .leading, spacing: IslandPanelLayout.rowGap) {
             if ids.isEmpty {
                 Text(L10n.t("Enable more providers in Settings.", "在设置里启用更多服务商。"))
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.4))
-                    .frame(height: IslandPanelLayout.rowHeight, alignment: .center)
+                    .frame(height: wide ? tile : IslandPanelLayout.rowHeight, alignment: .center)
                     .frame(maxWidth: .infinity)
             }
-            ForEach(ids) { id in
-                IslandProviderBlock(store: store, id: id, page: page)
-                    .frame(height: IslandPanelLayout.rowHeight, alignment: .top)
+            ForEach(Array(ids.enumerated()), id: \.element) { index, id in
+                // Wide, the first row is named in the header.
+                let titled = !wide || index > 0
+                IslandProviderBlock(store: store, id: id, page: page, showsTitle: titled)
+                    .frame(height: titled ? IslandPanelLayout.titleHeight + tile : tile, alignment: .top)
             }
         }
     }
@@ -588,6 +686,8 @@ private struct IslandProviderBlock: View {
     @ObservedObject var store: UsageStore
     let id: ProviderID
     var page: IslandPanel.Page = .quota
+    var showsTitle = true
+    @Environment(\.islandTileHeight) private var tileHeight
 
     /// The CLI whose local logs this provider's traffic lands in, if any.
     private var costSource: CostSource? {
@@ -626,47 +726,12 @@ private struct IslandProviderBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                IslandGlyph(id: id, size: 14, tint: .white)
-                Text(store.displayName(for: id))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                // One line always: plan and edition where they fit, the
-                // plan alone where they do not.
-                if let chips = snapshot?.chipLabels, !chips.isEmpty {
-                    ViewThatFits(in: .horizontal) {
-                        ForEach(chips, id: \.self) { plan in
-                            Text(plan.replacingOccurrences(of: "_", with: " ").uppercased())
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                .tracking(0.8)
-                                .foregroundStyle(.white.opacity(0.6))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(RoundedRectangle(cornerRadius: 3).fill(.white.opacity(0.06)))
-                        }
-                    }
-                    .help(snapshot?.chipLabel ?? "")
+            if showsTitle {
+                HStack(spacing: 8) {
+                    IslandGlyph(id: id, size: 14, tint: .white)
+                    IslandProviderTitle(store: store, id: id)
+                    Spacer(minLength: 0)
                 }
-                if let status = store.serviceStatus[id] {
-                    // Not updating takes the words; a page that says all is
-                    // well keeps its dot, one that does not keeps its badge.
-                    if stale != nil, status.level.isHealthy {
-                        Circle()
-                            .fill(Color(hex: status.level.colorHex))
-                            .frame(width: 6, height: 6)
-                            .help(status.sourceNote)
-                    } else {
-                        ServiceStatusBadge(status: status, size: 10, ink: .white.opacity(0.5))
-                    }
-                }
-                if let stale {
-                    NotUpdatingBadge(id: id, reason: stale.reason, fetchedAt: stale.snapshot.fetchedAt)
-                }
-                Spacer(minLength: 0)
             }
             switch page {
             case .overview:
@@ -702,7 +767,7 @@ private struct IslandProviderBlock: View {
                     : L10n.t("Nothing logged locally yet.", "本地还没有记录。"))
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.5))
-                    .frame(maxWidth: .infinity, minHeight: IslandPanelLayout.tileHeight, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, minHeight: tileHeight, alignment: .topLeading)
             } else {
                 HStack(alignment: .top, spacing: 18) {
                     ForEach([LedgerPeriod.today, .month]) { period in
@@ -719,7 +784,7 @@ private struct IslandProviderBlock: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         // Its figure's line has more air under it than over
                         // the label; at the bottom the two gaps match.
-                        .frame(height: IslandPanelLayout.tileHeight, alignment: .bottom)
+                        .frame(height: tileHeight, alignment: .bottom)
                     }
                 }
             }
@@ -730,7 +795,7 @@ private struct IslandProviderBlock: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.white.opacity(0.5))
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: IslandPanelLayout.tileHeight, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: tileHeight, alignment: .topLeading)
         }
     }
 
@@ -742,7 +807,62 @@ private struct IslandProviderBlock: View {
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, minHeight: IslandPanelLayout.tileHeight, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: tileHeight, alignment: .topLeading)
+    }
+}
+
+/// A provider's name, then its plan chips, its status page's word and the
+/// note that it is not updating: the title over its tiles, or in the wide
+/// panel's header beside the notch.
+private struct IslandProviderTitle: View {
+    @ObservedObject var store: UsageStore
+    let id: ProviderID
+    var font: Font = .system(size: 13, weight: .semibold)
+
+    private var snapshot: UsageSnapshot? { store.displayPhase(for: id)?.snapshot }
+    private var stale: (snapshot: UsageSnapshot, reason: String)? { store.displayPhase(for: id)?.staleReading }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(store.displayName(for: id))
+                .font(font)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .layoutPriority(1)
+            // One line always: plan and edition where they fit, the
+            // plan alone where they do not.
+            if let chips = snapshot?.chipLabels, !chips.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    ForEach(chips, id: \.self) { plan in
+                        Text(plan.replacingOccurrences(of: "_", with: " ").uppercased())
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .tracking(0.8)
+                            .foregroundStyle(.white.opacity(0.6))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(RoundedRectangle(cornerRadius: 3).fill(.white.opacity(0.06)))
+                    }
+                }
+                .help(snapshot?.chipLabel ?? "")
+            }
+            if let status = store.serviceStatus[id] {
+                // Not updating takes the words; a page that says all is
+                // well keeps its dot, one that does not keeps its badge.
+                if stale != nil, status.level.isHealthy {
+                    Circle()
+                        .fill(Color(hex: status.level.colorHex))
+                        .frame(width: 6, height: 6)
+                        .help(status.sourceNote)
+                } else {
+                    ServiceStatusBadge(status: status, size: 10, ink: .white.opacity(0.5))
+                }
+            }
+            if let stale {
+                NotUpdatingBadge(id: id, reason: stale.reason, fetchedAt: stale.snapshot.fetchedAt)
+            }
+        }
     }
 }
 
@@ -777,9 +897,13 @@ private struct IslandTile: View {
     /// The provider's last refresh failed and this is an older reading:
     /// figure and bar dimmed, so it is not taken for the current one.
     var stale = false
+    @Environment(\.islandTileHeight) private var tileHeight
 
     private var used: Double { window.usedPercent ?? 0 }
     private var percent: Double { store.meterMode.shownPercent(fromUsed: used) }
+    /// In the wide panel's taller tile, codex-island's sizes: a 32pt
+    /// figure over a 16pt bar.
+    private var wide: Bool { tileHeight > IslandPanelLayout.tileHeight }
 
     /// The alert colour for the figure — white until the warning band —
     /// so the number, not the bar, says how close this is. Judged on what
@@ -798,7 +922,7 @@ private struct IslandTile: View {
     private var resetLapsed: Bool { stale && StaleReading.resetLapsed(window.resetsAt) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: wide ? 10 : 8) {
             switch store.experience.islandChart {
             case .numeric:
                 numeric
@@ -808,20 +932,20 @@ private struct IslandTile: View {
                 HStack(alignment: .firstTextBaseline) {
                     label
                     Spacer(minLength: 4)
-                    figureView(size: 18)
+                    figureView(size: wide ? 32 : 18)
                 }
                 chart
                 resetLine
             }
         }
-        .frame(height: IslandPanelLayout.tileHeight, alignment: .center)
+        .frame(height: tileHeight, alignment: .center)
         .animation(Motion.animation(Motion.chartSwap), value: store.experience.islandChart)
     }
 
     private var label: some View {
         Text(window.label ?? window.scope ?? window.shortLabel.map(horizonName) ?? window.title)
             .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(.white.opacity(0.55))
+            .foregroundStyle(.white.opacity(wide ? 0.6 : 0.55))
             .lineLimit(1)
     }
 
@@ -841,10 +965,10 @@ private struct IslandTile: View {
     private var chart: some View {
         switch store.experience.islandChart {
         case .bar:
-            Meter(percent: percent, tint: barTint, style: .continuous, height: 10, track: .white.opacity(0.10))
+            Meter(percent: percent, tint: barTint, style: .continuous, height: wide ? 12 : 10, track: .white.opacity(0.10))
                 .transition(.chartSwap)
         default:
-            Meter(percent: percent, tint: barTint, style: .stepped, height: 13, track: .white.opacity(0.10))
+            Meter(percent: percent, tint: barTint, style: .stepped, height: wide ? 16 : 13, track: .white.opacity(wide ? 0.12 : 0.10))
                 .transition(.chartSwap)
         }
     }
@@ -852,7 +976,7 @@ private struct IslandTile: View {
     private var resetLine: some View {
         Text(window.resetsAt.map { store.resetText($0) } ?? (window.detail ?? " "))
             .font(.system(size: 10, design: .monospaced))
-            .foregroundStyle(resetLapsed ? Palette.amber : .white.opacity(0.45))
+            .foregroundStyle(resetLapsed ? Palette.amber : .white.opacity(wide ? 0.55 : 0.45))
             .lineLimit(1)
             .help(resetLapsed
                 ? L10n.t(
@@ -864,7 +988,7 @@ private struct IslandTile: View {
     private var numeric: some View {
         VStack(alignment: .leading, spacing: 4) {
             label
-            figureView(size: 34)
+            figureView(size: wide ? 38 : 34)
             resetLine
         }
         .transition(.chartSwap)
@@ -873,17 +997,17 @@ private struct IslandTile: View {
     private var ringTile: some View {
         HStack(spacing: 12) {
             ZStack {
-                Circle().stroke(Color.white.opacity(0.1), lineWidth: 6)
+                Circle().stroke(Color.white.opacity(0.1), lineWidth: wide ? 8 : 6)
                 Circle()
                     .trim(from: 0, to: max(0.01, percent / 100))
-                    .stroke(barTint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .stroke(barTint, style: StrokeStyle(lineWidth: wide ? 8 : 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text(String(QuotaFormat.percent(percent).dropLast()))
-                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                    .font(.system(size: wide ? 20 : 15, weight: .semibold, design: .monospaced))
                     .foregroundStyle(figureColor)
                     .contentTransition(.numericText(value: percent))
             }
-            .frame(width: 58, height: 58)
+            .frame(width: wide ? 84 : 58, height: wide ? 84 : 58)
             VStack(alignment: .leading, spacing: 4) {
                 label
                 resetLine

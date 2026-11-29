@@ -307,22 +307,27 @@ enum Snapshot {
         // Open, the window is the panel with no margin round it. Rows follow
         // the owner's slots setting, which is read here, never written.
         let rows = min(store.islandSlots, max(1, store.islandProviders.count))
-        for page in IslandPanel.Page.allCases {
-            for chart in page == .quota ? IslandChartStyle.allCases : [IslandChartStyle.stepped] {
-                store.experience.islandChart = chart
-                bridge.page = page
-                let size = NSSize(
-                    width: IslandPanelLayout.width(notchWidth: notch.notchWidth),
-                    height: IslandPanelLayout.height(rows: rows, notch: notch.height))
-                let panel = ZStack(alignment: .top) {
-                    shape.fill(Color.black)
-                    IslandPanel(store: store, notch: notch, bridge: bridge)
+        // The classic panel, then codex-island's wide one.
+        for wide in [false, true] {
+            store.experience.islandWidePanel = wide
+            for page in IslandPanel.Page.allCases {
+                for chart in page == .quota ? IslandChartStyle.allCases : [IslandChartStyle.stepped] {
+                    store.experience.islandChart = chart
+                    bridge.page = page
+                    let size = NSSize(
+                        width: IslandPanelLayout.width(notchWidth: notch.notchWidth, wide: wide),
+                        height: IslandPanelLayout.height(rows: rows, notch: notch.height, wide: wide))
+                    let panel = ZStack(alignment: .top) {
+                        shape.fill(Color.black)
+                        IslandPanel(store: store, notch: notch, bridge: bridge)
+                    }
+                    .frame(width: size.width, height: size.height)
+                    .environment(\.colorScheme, .dark)
+                    render(panel, to: url, name: "island-\(wide ? "wide-" : "")\(page)-\(chart.rawValue)", backing: Color(hex: "D8D8D8"))
                 }
-                .frame(width: size.width, height: size.height)
-                .environment(\.colorScheme, .dark)
-                render(panel, to: url, name: "island-\(page)-\(chart.rawValue)", backing: Color(hex: "D8D8D8"))
             }
         }
+        store.experience.islandWidePanel = false
         // The overview with two tools, where the bars keep the tiles' height.
         bridge.page = .overview
         for period in Array(store.cost.periods.keys) {

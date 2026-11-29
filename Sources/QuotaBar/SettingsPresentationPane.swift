@@ -67,6 +67,12 @@ struct PresentationPane: View {
                     isOn: Binding(
                         get: { store.experience.islandAutoPeek },
                         set: { value in store.updateExperience { $0.islandAutoPeek = value } }))
+                SettingRow(L10n.t("Panel", "面板样式")) {
+                    GlassSegmented(
+                        options: [(value: false, label: L10n.t("Classic", "经典")), (value: true, label: "CodexIsland")],
+                        selection: store.experience.islandWidePanel,
+                        onSelect: { value in store.updateExperience { $0.islandWidePanel = value } })
+                }
                 SettingRow(L10n.t("Chart", "图表样式"), caption: L10n.t("⌘-click the open panel to cycle.", "在展开的面板上按住 ⌘ 点击也能切换。")) {
                     GlassSegmented(
                         options: IslandChartStyle.allCases.map { (value: $0, label: $0.displayName) },

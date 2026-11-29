@@ -39,12 +39,25 @@ final class IslandCoordinator {
         expanded ? 0 : glowMargin
     }
 
+    /// codex-island's morph springs — open `spring(response: 0.42,
+    /// dampingFraction: 0.82)`, close `(0.30, 0.88)` — fitted to curves a
+    /// window frame can take: a gentle start, settled in 0.48s and 0.25s.
+    /// The faster ease-out it replaced read as rushed beside codex-island.
+    static let openDuration: TimeInterval = 0.48
+    static let closeDuration: TimeInterval = 0.25
+    static let openPoints: (Float, Float, Float, Float) = (0.35, 0.5, 0.1, 1.05)
+    static let closePoints: (Float, Float, Float, Float) = (0.25, 0.1, 0.25, 0.95)
+
     /// The window's frame animation, which the view's margin follows so the
     /// silhouette tracks the frame instead of jumping at the start.
     static func frameCurve(expanded: Bool) -> Animation {
-        expanded
-            ? .timingCurve(0.2, 0.9, 0.3, 1.04, duration: 0.34)
-            : .timingCurve(0.5, 0, 0.2, 1, duration: 0.3)
+        let (p, duration) = expanded ? (openPoints, openDuration) : (closePoints, closeDuration)
+        return .timingCurve(Double(p.0), Double(p.1), Double(p.2), Double(p.3), duration: duration)
+    }
+
+    static func frameTiming(expanded: Bool) -> CAMediaTimingFunction {
+        let p = expanded ? openPoints : closePoints
+        return CAMediaTimingFunction(controlPoints: p.0, p.1, p.2, p.3)
     }
 
     /// What the view observes that the coordinator decides: a peek request
@@ -337,12 +350,11 @@ final class IslandCoordinator {
         NSAnimationContext.runAnimationGroup { context in
             // The banner opens like the Dynamic Island, with a clear rebound;
             // the panel keeps its touch of overshoot.
-            context.duration = bannerShown && !expanded ? 0.52 : (growing ? 0.34 : 0.3)
+            context.duration = bannerShown && !expanded
+                ? 0.52 : (growing ? Self.openDuration : Self.closeDuration)
             context.timingFunction = bannerShown && !expanded
                 ? CAMediaTimingFunction(controlPoints: 0.34, 1.36, 0.64, 1)
-                : growing
-                    ? CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1.04)
-                    : CAMediaTimingFunction(controlPoints: 0.5, 0, 0.2, 1)
+                : Self.frameTiming(expanded: growing)
             panel.animator().setFrame(frame, display: true)
         }
     }
@@ -365,9 +377,10 @@ final class IslandCoordinator {
         if expanded {
             // Rows per column: the left column is the fuller one.
             let rows = min(slots, max(1, store.islandProviders.count))
+            let wide = store.experience.islandWidePanel
             return NSSize(
-                width: IslandPanelLayout.width(notchWidth: notch.notchWidth),
-                height: IslandPanelLayout.height(rows: rows, notch: notch.height))
+                width: IslandPanelLayout.width(notchWidth: notch.notchWidth, wide: wide),
+                height: IslandPanelLayout.height(rows: rows, notch: notch.height, wide: wide))
         }
         let strip = stripMetrics()
         let figures = peeking || !store.experience.islandIconsOnly
@@ -621,10 +634,14 @@ struct IslandView: View {
             // shape's own move; swapped in one frame, the figures landed at
             // the top of a black block that then shrank round them.
             withAnimation(Motion.animation(.easeOut(duration: 0.16))) { expanded = value }
+            // codex-island's beats: the content waits for the shape to be
+            // mostly open, and is gone in a tenth of a second on the way out.
             if value {
-                withAnimation(Motion.animation(.easeOut(duration: 0.22).delay(0.1))) { contentVisible = true }
+                withAnimation(Motion.animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.28).delay(0.22))) {
+                    contentVisible = true
+                }
             } else {
-                withAnimation(Motion.animation(.easeOut(duration: 0.12))) { contentVisible = false }
+                withAnimation(Motion.animation(.easeOut(duration: 0.10))) { contentVisible = false }
             }
         }
     }
@@ -860,7 +877,7 @@ extension AnyTransition {
     /// widen, out at once before it narrows.
     @MainActor static var figureReveal: AnyTransition {
         .asymmetric(
-            insertion: .opacity.animation(Motion.animation(.easeOut(duration: 0.18).delay(0.08))),
+            insertion: .opacity.animation(Motion.animation(.easeOut(duration: 0.18).delay(0.06))),
             removal: .opacity.animation(Motion.animation(.easeOut(duration: 0.08))))
     }
 }
