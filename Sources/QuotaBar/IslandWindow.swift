@@ -62,6 +62,10 @@ final class IslandCoordinator {
         /// grew under a resting pointer has not been come to: a peek or a
         /// banner opening over it must still fold away on its own.
         @Published var pointerInside = false
+        /// The figures are out either side of the notch: always, unless the
+        /// island is set to show only its marks at rest, and then while the
+        /// pointer is on it.
+        @Published var peeking = false
         @Published var page: IslandPanel.Page = .quota
 
         /// One page on or back, stopping at either end: a swipe, a
@@ -145,6 +149,17 @@ final class IslandCoordinator {
         bridge.banner = nil
         bridge.occluded = false
         bridge.pointerInside = false
+        bridge.peeking = false
+    }
+
+    /// Slides the figures out or back in on an island that shows only its
+    /// marks at rest. Open, the panel covers the strip, so only the flag
+    /// moves; the close lays the strip out at whichever width it says.
+    func setPeeking(_ value: Bool) {
+        guard panel != nil, bridge.peeking != value else { return }
+        bridge.peeking = value
+        guard !expanded, !closing, store?.experience.islandIconsOnly == true else { return }
+        layout(expanded: false, animated: true)
     }
 
     /// Opens the island for a few seconds when a tracked window newly
@@ -297,7 +312,10 @@ final class IslandCoordinator {
     /// thread for the whole animation.
     func layout(expanded: Bool, animated: Bool) {
         guard let panel, let screen = Self.hostScreen, let store else { return }
-        let shape = !expanded && bannerShown ? Self.bannerSize(store: store) : Self.size(expanded: expanded, store: store)
+        let peeking = bridge.peeking
+        let shape = !expanded && bannerShown
+            ? Self.bannerSize(store: store, peeking: peeking)
+            : Self.size(expanded: expanded, store: store, peeking: peeking)
         let margin = Self.margin(expanded: expanded)
         let size = NSSize(width: shape.width + margin * 2, height: shape.height + margin)
         let frame = NSRect(
@@ -315,7 +333,7 @@ final class IslandCoordinator {
             panel.setFrame(frame, display: true)
             return
         }
-        let growing = expanded || bannerShown
+        let growing = expanded || bannerShown || (peeking && store.experience.islandIconsOnly)
         NSAnimationContext.runAnimationGroup { context in
             // The banner opens like the Dynamic Island, with a clear rebound;
             // the panel keeps its touch of overshoot.
@@ -340,7 +358,7 @@ final class IslandCoordinator {
             ?? NSScreen.main
     }
 
-    static func size(expanded: Bool, store: UsageStore) -> NSSize {
+    static func size(expanded: Bool, store: UsageStore, peeking: Bool = false) -> NSSize {
         let slots = store.islandSlots
         // A screen with no notch is laid out around the virtual one.
         let notch = stripMetrics()
@@ -352,12 +370,13 @@ final class IslandCoordinator {
                 height: IslandPanelLayout.height(rows: rows, notch: notch.height))
         }
         let strip = stripMetrics()
-        return NSSize(width: strip.totalWidth(slots: slots), height: strip.height)
+        let figures = peeking || !store.experience.islandIconsOnly
+        return NSSize(width: strip.totalWidth(slots: slots, figures: figures), height: strip.height)
     }
 
     /// The strip with the reset banner hanging under it.
-    static func bannerSize(store: UsageStore) -> NSSize {
-        let collapsed = size(expanded: false, store: store)
+    static func bannerSize(store: UsageStore, peeking: Bool = false) -> NSSize {
+        let collapsed = size(expanded: false, store: store, peeking: peeking)
         return NSSize(width: max(collapsed.width, 400), height: collapsed.height + ResetBannerRow.height)
     }
 
@@ -378,7 +397,19 @@ final class IslandCoordinator {
             }
         }
 
-        func totalWidth(slots: Int) -> CGFloat { notchWidth + sideWidth(slots: slots) * 2 }
+        /// Marks only: each side as narrow as its marks — codex-island's 38pt
+        /// tab for one, or 10pt round 13pt marks 10pt apart for more.
+        func compactSideWidth(slots: Int) -> CGFloat {
+            slots <= 1 ? 38 : 20 + 13 * CGFloat(slots) + 10 * CGFloat(slots - 1)
+        }
+
+        func sideWidth(slots: Int, figures: Bool) -> CGFloat {
+            figures ? sideWidth(slots: slots) : compactSideWidth(slots: slots)
+        }
+
+        func totalWidth(slots: Int, figures: Bool = true) -> CGFloat {
+            notchWidth + sideWidth(slots: slots, figures: figures) * 2
+        }
     }
 
     /// A screen with no notch gets the same strip around a notch's worth of
@@ -475,7 +506,9 @@ struct IslandView: View {
                     .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
-                    NotchStrip(store: store, metrics: IslandCoordinator.stripMetrics(), slots: store.islandSlots)
+                    NotchStrip(
+                        store: store, metrics: IslandCoordinator.stripMetrics(), slots: store.islandSlots,
+                        showsFigures: bridge.peeking || !store.experience.islandIconsOnly)
                     if let banner = bridge.banner {
                         ResetBannerRow(banner: banner).id(banner.id)
                     }
@@ -534,16 +567,19 @@ struct IslandView: View {
         guard inside else {
             if coordinator.isOpen {
                 cancelDwell()
+                coordinator.setPeeking(false)
                 setExpanded(false)
             } else {
                 leaveTask = Task { @MainActor in
                     try? await Task.sleep(for: Self.leaveGrace)
                     guard !Task.isCancelled, !hovering else { return }
                     cancelDwell()
+                    coordinator.setPeeking(false)
                 }
             }
             return
         }
+        coordinator.setPeeking(true)
         // Back on an open island — or one still closing — keeps it open.
         if coordinator.isOpen {
             cancelDwell()
@@ -736,33 +772,41 @@ struct NotchStrip: View {
     @ObservedObject var store: UsageStore
     let metrics: IslandCoordinator.NotchMetrics
     var slots: Int = 1
+    /// Off, only the marks show, either side of the notch.
+    var showsFigures = true
 
     private var left: [ProviderID] { IslandRoom.columns(store.islandProviders, slots: slots).left }
     private var right: [ProviderID] { IslandRoom.columns(store.islandProviders, slots: slots).right }
 
     var body: some View {
+        let width = metrics.sideWidth(slots: slots, figures: showsFigures)
         HStack(spacing: 0) {
             side(left, mirrored: true)
-                .frame(width: metrics.sideWidth(slots: slots))
+                .frame(width: width)
+                .clipped()
             // The notch itself. Painted black like the rest so the strip reads
             // as one shape continuous with the hardware, not two tabs.
             Color.black.frame(width: metrics.notchWidth)
             side(right, mirrored: false)
-                .frame(width: metrics.sideWidth(slots: slots))
+                .frame(width: width)
+                .clipped()
         }
         .frame(height: metrics.height)
+        // The sides ride the window's own curve as it grows and shrinks; the
+        // figures come in once there is room for them and leave first.
+        .animation(Motion.animation(IslandCoordinator.frameCurve(expanded: showsFigures)), value: showsFigures)
     }
 
     @ViewBuilder
     private func side(_ ids: [ProviderID], mirrored: Bool) -> some View {
         if slots <= 1 {
-            NotchSlot(store: store, id: ids.first, mirrored: mirrored)
+            NotchSlot(store: store, id: ids.first, mirrored: mirrored, showsFigure: showsFigures)
         } else {
             HStack(spacing: Design.space2 + 2) {
                 // Nearest the notch first: the left side is laid out in
                 // reverse so its first provider sits against the middle.
                 ForEach(mirrored ? ids.reversed() : ids) { id in
-                    NotchMiniSlot(store: store, id: id)
+                    NotchMiniSlot(store: store, id: id, showsFigure: showsFigures)
                 }
             }
             .padding(.horizontal, Design.space2 + 2)
@@ -776,10 +820,20 @@ struct NotchStrip: View {
 struct NotchMiniSlot: View {
     @ObservedObject var store: UsageStore
     let id: ProviderID
+    var showsFigure = true
 
     var body: some View {
         HStack(spacing: 4) {
             IslandGlyph(id: id, size: 13, tint: Color(hex: id.accentHex))
+            if showsFigure {
+                figure.transition(.figureReveal)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var figure: some View {
+        Group {
             if let used = store.headlinePercent(for: id, on: .island) {
                 let shown = store.meterMode.shownPercent(fromUsed: used)
                 Text(QuotaFormat.percent(shown))
@@ -801,10 +855,21 @@ struct NotchMiniSlot: View {
     }
 }
 
+extension AnyTransition {
+    /// The figures beside the notch: in a beat after the strip starts to
+    /// widen, out at once before it narrows.
+    @MainActor static var figureReveal: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(Motion.animation(.easeOut(duration: 0.18).delay(0.08))),
+            removal: .opacity.animation(Motion.animation(.easeOut(duration: 0.08))))
+    }
+}
+
 struct NotchSlot: View {
     @ObservedObject var store: UsageStore
     let id: ProviderID?
     let mirrored: Bool
+    var showsFigure = true
 
     var body: some View {
         // The percentage over the time to reset, in one column — after
@@ -812,11 +877,11 @@ struct NotchSlot: View {
         // the notch and the column leaning outward.
         HStack(spacing: 6) {
             if mirrored {
-                column
+                if showsFigure { column.transition(.figureReveal) }
                 glyph
             } else {
                 glyph
-                column
+                if showsFigure { column.transition(.figureReveal) }
             }
         }
         .padding(.horizontal, 9)

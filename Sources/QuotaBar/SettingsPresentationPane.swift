@@ -58,6 +58,11 @@ struct PresentationPane: View {
                         get: { store.experience.islandOpensOnHover },
                         set: { value in store.updateExperience { $0.islandOpensOnHover = value } }))
                 SettingToggle(
+                    L10n.t("Icons only, figures on hover", "只显示图标，悬停显示数字"),
+                    isOn: Binding(
+                        get: { store.experience.islandIconsOnly },
+                        set: { value in store.updateExperience { $0.islandIconsOnly = value } }))
+                SettingToggle(
                     L10n.t("Open when a limit nears", "越线时自动弹出"), caption: L10n.t("Opens for four seconds when a provider shown on the island crosses its warning.", "岛上显示的服务商第一次超过告警线时展开 4 秒。"),
                     isOn: Binding(
                         get: { store.experience.islandAutoPeek },

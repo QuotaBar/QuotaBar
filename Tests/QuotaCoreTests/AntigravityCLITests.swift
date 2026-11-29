@@ -25,6 +25,33 @@ final class AntigravityCLITests: XCTestCase {
         XCTAssertTrue(printed.contains("AGY_CLI_DISABLE_AUTO_UPDATE=true\n"), printed)
     }
 
+    func testAgyGetsAProxyOnlyWhenItHasNone() {
+        let set = ProxySpec("http://127.0.0.1:6152")
+        let fromApp = AntigravityCLI.environment(inherited: [:], configured: set, system: { "http://10.0.0.1:8080" })
+        XCTAssertEqual(fromApp["HTTPS_PROXY"], "http://127.0.0.1:6152", "QuotaBar's own proxy first")
+        XCTAssertEqual(fromApp["https_proxy"], "http://127.0.0.1:6152")
+
+        let fromMac = AntigravityCLI.environment(inherited: [:], configured: nil, system: { "http://10.0.0.1:8080" })
+        XCTAssertEqual(fromMac["HTTPS_PROXY"], "http://10.0.0.1:8080")
+
+        let kept = AntigravityCLI.environment(inherited: ["https_proxy": "http://own:1"], configured: set, system: { nil })
+        XCTAssertNil(kept["HTTPS_PROXY"], "a proxy the shell already set is agy's to use")
+
+        let direct = AntigravityCLI.environment(inherited: [:], configured: nil, system: { nil })
+        XCTAssertEqual(direct, ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"])
+    }
+
+    func testTheMacsFixedProxyIsReadAsAURL() {
+        XCTAssertEqual(
+            SystemProxy.https(from: ["HTTPSEnable": 1, "HTTPSProxy": "127.0.0.1", "HTTPSPort": 6152]),
+            "http://127.0.0.1:6152")
+        XCTAssertEqual(
+            SystemProxy.https(from: ["SOCKSEnable": 1, "SOCKSProxy": "127.0.0.1", "SOCKSPort": 6153]),
+            "socks5://127.0.0.1:6153")
+        XCTAssertNil(SystemProxy.https(from: ["HTTPSEnable": 0, "HTTPSProxy": "127.0.0.1", "HTTPSPort": 6152]))
+        XCTAssertNil(SystemProxy.https(from: ["ProxyAutoConfigEnable": 1]))
+    }
+
     func testTheReportReadsLikeTheAppsSummary() throws {
         let snapshot = try AntigravityCLI.parseReport(Data(report().utf8))
         XCTAssertEqual(snapshot.windows.map(\.scope), ["Gemini", "Gemini", "Claude and GPT", "Claude and GPT"])

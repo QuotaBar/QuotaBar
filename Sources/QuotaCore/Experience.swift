@@ -283,6 +283,9 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     public var islandAutoPeek: Bool = true
     /// The island opens when the pointer rests on it; off, only a click does.
     public var islandOpensOnHover: Bool = true
+    /// At rest the island shows only the marks either side of the notch; the
+    /// figures slide out while the pointer is on it, after codex-island.
+    public var islandIconsOnly: Bool = false
     public var islandChart: IslandChartStyle = .stepped
     /// The desktop card lists the provider closest to its limit first.
     public var widgetSortsByUrgency: Bool = false
@@ -378,7 +381,7 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case resetTimeFormat, clockStyle, alwaysShowPace, urgencyStyle, tokenCounting, currency
         case panelDensity, showSpendCard, panelTranslucent, spendMetric, expandedCards, welcomeDismissed, providersDetected
-        case reduceMotion, islandGlow, islandSweepAlways, islandAutoPeek, islandOpensOnHover, islandChart, widgetSortsByUrgency
+        case reduceMotion, islandGlow, islandSweepAlways, islandAutoPeek, islandOpensOnHover, islandIconsOnly, islandChart, widgetSortsByUrgency
         case deskCards, deskCardsMigrated
         case hideWhenSharing, hotkey, paceAlerts, localAPI, iCloudSync, proxy, betaUpdates
         case resetEffects, resetNotify, resetCreditNotify, resetCreditLastCall, resetCreditNotified, hiddenProviders, cardWindows, cardWindowsKnown, hiddenWindows
@@ -418,6 +421,7 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
         islandSweepAlways = value(.islandSweepAlways, d.islandSweepAlways)
         islandAutoPeek = value(.islandAutoPeek, d.islandAutoPeek)
         islandOpensOnHover = value(.islandOpensOnHover, d.islandOpensOnHover)
+        islandIconsOnly = value(.islandIconsOnly, d.islandIconsOnly)
         islandChart = choice(.islandChart, d.islandChart)
         widgetSortsByUrgency = value(.widgetSortsByUrgency, d.widgetSortsByUrgency)
         deskCards = value(.deskCards, d.deskCards)

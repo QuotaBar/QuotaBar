@@ -352,6 +352,8 @@ final class Coordinators {
             }
             GlobalHotkey.shared.apply(store.experience.hotkey)
             LocalAPIServer.shared.apply(enabled: store.experience.localAPI, store: store)
+            // Marks only at rest, or the figures too: the strip's width.
+            island.relayout()
         }
         guard !privacyMasked else { return }
         island.noteSeverity(store.islandSeverity, enabled: store.experience.islandAutoPeek)
