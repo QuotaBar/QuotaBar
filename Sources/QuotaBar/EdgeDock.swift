@@ -100,6 +100,8 @@ final class EdgeDockCoordinator {
     func hide() {
         collapseTask?.cancel()
         collapseTask = nil
+        dwellTask?.cancel()
+        dwellTask = nil
         for monitor in mouseMonitors { NSEvent.removeMonitor(monitor) }
         mouseMonitors = []
         panel?.orderOut(nil)
@@ -136,7 +138,12 @@ final class EdgeDockCoordinator {
             let live = open ? panel.frame : self.handleFrame
             let inside = live.contains(point)
             if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
-            if !open, self.handleZone.contains(point) { self.openFromHandle?() }
+            if !open, self.handleZone.contains(point) {
+                self.reachHandle()
+            } else {
+                self.dwellTask?.cancel()
+                self.dwellTask = nil
+            }
         }
         mouseMonitors = MouseThrough.monitors(update: update)
         refreshMouseThrough = update
@@ -147,7 +154,58 @@ final class EdgeDockCoordinator {
     /// How far around the handle still counts as reaching it.
     static let handleSlack: CGFloat = Design.space1
     /// The handle and its slack, the only place a folded strip opens from.
-    var handleZone: NSRect { handleFrame.insetBy(dx: -Self.handleSlack, dy: -Self.handleSlack) }
+    /// Kept to the host screen: on an edge shared with another display the
+    /// slack would otherwise reach into the neighbour.
+    var handleZone: NSRect {
+        let zone = handleFrame.insetBy(dx: -Self.handleSlack, dy: -Self.handleSlack)
+        guard let screen = Self.hostScreen else { return zone }
+        return zone.intersection(screen.frame)
+    }
+
+    /// How long the pointer has to rest on the handle before it opens, when
+    /// the docked edge is a seam between two displays.
+    static let sharedEdgeDwell: Duration = .seconds(1)
+    private var dwellTask: Task<Void, Never>?
+
+    /// The pointer reached the folded handle. On a real screen edge that is
+    /// intent, and it opens at once. On an edge shared with another display
+    /// the pointer passes through on every trip between the two, so it
+    /// opens only once the pointer has stayed — the way the Dock waits for a
+    /// push on a multi-display setup.
+    private func reachHandle() {
+        guard let screen = Self.hostScreen,
+              Self.edgeIsShared(screen: screen, edge: ConfigStore.shared.dockEdge, span: handleFrame)
+        else {
+            dwellTask?.cancel()
+            dwellTask = nil
+            openFromHandle?()
+            return
+        }
+        guard dwellTask == nil else { return }
+        dwellTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.sharedEdgeDwell)
+            guard let self, !Task.isCancelled else { return }
+            self.dwellTask = nil
+            // A pointer that came to rest sends no more moves; check it here.
+            guard !self.expanded, !self.alwaysVisible,
+                  self.handleZone.contains(NSEvent.mouseLocation) else { return }
+            self.openFromHandle?()
+        }
+    }
+
+    /// Whether another display touches `screen` along the docked edge, level
+    /// with `span` — the handle — so the pointer can cross there.
+    static func edgeIsShared(screen: NSScreen, edge: DockEdge, span: NSRect) -> Bool {
+        let frame = screen.frame
+        return NSScreen.screens.contains { other in
+            guard other != screen else { return false }
+            let o = other.frame
+            let touches = edge == .right
+                ? abs(o.minX - frame.maxX) <= 1
+                : abs(o.maxX - frame.minX) <= 1
+            return touches && o.maxY > span.minY && o.minY < span.maxY
+        }
+    }
     /// Whether the strip is open, for the view's hover.
     var isExpanded: Bool { expanded }
 

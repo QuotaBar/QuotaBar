@@ -3,6 +3,14 @@
 New features, style changes and fixes in the QuotaBar app, newest first by version and day.
 Server moves, the website, and build or release scripts don't change the app itself and aren't recorded here.
 
+## Unreleased
+
+### 2026-11-29
+
+#### Fixed
+
+- With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens after the pointer rests on it for a second, so passing through no longer opens it; on an outer edge it still opens at a touch.
+
 ## 0.6.5 · 2026-11-28
 
 ### 2026-11-28
