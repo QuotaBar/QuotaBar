@@ -5,6 +5,25 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ## Unreleased
 
+### 2026-11-30
+
+#### Changed
+
+- Figures on the menu cards, the desktop cards and the usage page now turn amber and red at the warning and critical lines set under Alerts, as the notch island's do, with notifications on or off.
+- Plan chips, refresh buttons and service status dots look the same on the cards, the side dock rings and the island panel; the dock's refresh button now spins during a background read too.
+- Long explanations are gone from Settings and the share page; how to sign in for profiles moved behind the "?" beside the title.
+
+#### Fixed
+
+- "Early resets" had two Chinese names; both now read 「限额重置次数」.
+- Keys kept under More Keys for Cline, Kilo, Trae and Zed read the account signed in on this Mac instead; a background read could undo a key switch.
+- The Claude renewal check now times out after 10 seconds, so one stuck check no longer stalls every renewal after it.
+- A trackpad's momentum no longer turns the island panel two pages.
+- A forced iPhone sync started during an upload is queued instead of dropped.
+- The local API port retries after a failed start.
+- Balance providers on the single-slot notch strip no longer show "—"; desktop card figures roll the right way in Remaining mode.
+- Chinese and other non-ASCII characters in MiniMax requests are escaped properly.
+
 ### 2026-11-29
 
 #### Changed

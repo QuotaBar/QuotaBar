@@ -50,9 +50,31 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.8** (2026-11-29) · **2** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.8** (2026-11-29) · **13** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-11-30</b> · Unreleased · 3 changed · 8 fixed</summary>
+
+**Changed**
+
+- Figures on the menu cards, the desktop cards and the usage page now turn amber and red at the warning and critical lines set under Alerts, as the notch island's do, with notifications on or off.
+- Plan chips, refresh buttons and service status dots look the same on the cards, the side dock rings and the island panel; the dock's refresh button now spins during a background read too.
+- Long explanations are gone from Settings and the share page; how to sign in for profiles moved behind the "?" beside the title.
+
+**Fixed**
+
+- "Early resets" had two Chinese names; both now read 「限额重置次数」.
+- Keys kept under More Keys for Cline, Kilo, Trae and Zed read the account signed in on this Mac instead; a background read could undo a key switch.
+- The Claude renewal check now times out after 10 seconds, so one stuck check no longer stalls every renewal after it.
+- A trackpad's momentum no longer turns the island panel two pages.
+- A forced iPhone sync started during an upload is queued instead of dropped.
+- The local API port retries after a failed start.
+- Balance providers on the single-slot notch strip no longer show "—"; desktop card figures roll the right way in Remaining mode.
+- Chinese and other non-ASCII characters in MiniMax requests are escaped properly.
+
+</details>
+
+<details>
 <summary><b>2026-11-29</b> · Unreleased · 2 changed</summary>
 
 **Changed**
@@ -81,15 +103,6 @@ Latest release **0.6.8** (2026-11-29) · **2** changes in development · [full c
 
 - Reading Antigravity through the agy command line, without the app installed, waited out its whole timeout when the Mac reaches Google only through a proxy and QuotaBar was opened from the Dock. agy is now handed the proxy set in QuotaBar, or the fixed one in macOS's settings.
 - With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens only after the pointer stands still on it for 1.5 seconds, so passing through or moving across it no longer opens it, and a click on the handle opens it at once; on an outer edge it still opens at a touch.
-
-</details>
-
-<details>
-<summary><b>2026-11-28</b> · 0.6.5 · 1 changed</summary>
-
-**Changed**
-
-- The X subscription's card no longer draws the API balance over its limit, only the limit's bar. In the menu-bar panel the balance is listed under the card's arrow with the other credits; the dock's card leaves it out. 0.6.4 needed it ticked under Hide Limits to go away, and that item is gone.
 
 </details>
 
