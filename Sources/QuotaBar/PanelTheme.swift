@@ -8,8 +8,6 @@ import QuotaCore
 enum PanelTheme: String, CaseIterable, Identifiable, Sendable {
     case dark
     case light
-    case terminal
-    case glass
 
     var id: String { rawValue }
 
@@ -17,8 +15,6 @@ enum PanelTheme: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .dark: L10n.t("Dark", "深色")
         case .light: L10n.t("Light", "浅色")
-        case .terminal: L10n.t("Terminal", "终端")
-        case .glass: L10n.t("Glass", "玻璃")
         }
     }
 
@@ -27,18 +23,16 @@ enum PanelTheme: String, CaseIterable, Identifiable, Sendable {
     /// Text and every hairline, track and card fill derived from it.
     var ink: Color {
         switch self {
+        case .dark: .white
         case .light: Color(hex: "1C1C1E")
-        case .terminal: Color(hex: "8CFF98")
-        case .dark, .glass: .white
         }
     }
 
-    /// What sits on the ink: the label on a filled button.
+    /// The panel's ground, and what sits on the ink: a filled button's label.
     var base: Color {
         switch self {
+        case .dark: .black
         case .light: Color(hex: "F4F4F6")
-        case .terminal: Color(hex: "050A06")
-        case .dark, .glass: .black
         }
     }
 
@@ -47,8 +41,6 @@ enum PanelTheme: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .dark: Color(white: 0.06)
         case .light: Color(hex: "E9E9EC")
-        case .terminal: Color(hex: "08120A")
-        case .glass: Color.white.opacity(0.06)
         }
     }
 
@@ -56,21 +48,10 @@ enum PanelTheme: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .dark: Color.white.opacity(0.1)
         case .light: Color.black.opacity(0.12)
-        case .terminal: Color(hex: "2C5A2E")
-        case .glass: Color.white.opacity(0.28)
         }
     }
 
-    var fontDesign: Font.Design { self == .terminal ? .monospaced : .default }
-
-    /// Squarer corners for the terminal; glass rounds a little further.
-    var panelRadius: CGFloat {
-        switch self {
-        case .terminal: 6
-        case .glass: 18
-        case .dark, .light: Design.radiusPanel
-        }
-    }
+    var panelRadius: CGFloat { Design.radiusPanel }
 }
 
 private struct PanelInkKey: EnvironmentKey {
@@ -96,7 +77,7 @@ extension EnvironmentValues {
 }
 
 /// Holds the chosen theme. Kept apart from `Experience` so the choice stays on
-/// this Mac; the old translucent switch maps onto Glass the first time.
+/// this Mac. Anything unrecognised reads as Dark.
 @MainActor
 final class ThemeStore: ObservableObject {
     static let shared = ThemeStore()
@@ -109,12 +90,6 @@ final class ThemeStore: ObservableObject {
     private init() {
         theme = UserDefaults.standard.string(forKey: Self.key).flatMap(PanelTheme.init(rawValue:)) ?? .dark
     }
-
-    /// The first launch with themes: a panel that was translucent becomes Glass.
-    func migrate(translucent: Bool) {
-        guard UserDefaults.standard.string(forKey: Self.key) == nil else { return }
-        theme = translucent ? .glass : .dark
-    }
 }
 
 /// The panel's ground for a theme.
@@ -122,51 +97,16 @@ struct PanelBackground: View {
     let theme: PanelTheme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: theme.panelRadius, style: .continuous)
-        switch theme {
-        case .dark:
-            shape.fill(Color.black)
-        case .light:
-            shape.fill(theme.base)
-        case .terminal:
-            shape.fill(theme.base)
-                .overlay(
-                    // Faint scan lines.
-                    Canvas { context, size in
-                        var y: CGFloat = 0
-                        while y < size.height {
-                            context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(Color(hex: "5BFF6A").opacity(0.035)))
-                            y += 3
-                        }
-                    }
-                    .clipShape(shape))
-        case .glass:
-            // Frosted, and still see-through: a thin material with only a
-            // light tint, and a sheen across the top edge like a pane of glass.
-            shape.fill(.ultraThinMaterial)
-                .overlay(shape.fill(Color.black.opacity(0.22)))
-                .overlay(
-                    shape.fill(LinearGradient(
-                        colors: [Color.white.opacity(0.14), Color.white.opacity(0.02), .clear],
-                        startPoint: .top, endPoint: .center)))
-        }
+        RoundedRectangle(cornerRadius: theme.panelRadius, style: .continuous).fill(theme.base)
     }
 }
 
-/// The panel's outline. Glass gets a lit top edge fading down the sides.
+/// The panel's outline.
 struct PanelEdge: View {
     let theme: PanelTheme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: theme.panelRadius, style: .continuous)
-        if theme == .glass {
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [Color.white.opacity(0.45), Color.white.opacity(0.12), Color.white.opacity(0.22)],
-                    startPoint: .top, endPoint: .bottom),
-                lineWidth: 0.75)
-        } else {
-            shape.strokeBorder(theme.edge, lineWidth: theme == .terminal ? 1 : 0.5)
-        }
+        RoundedRectangle(cornerRadius: theme.panelRadius, style: .continuous)
+            .strokeBorder(theme.edge, lineWidth: 0.5)
     }
 }

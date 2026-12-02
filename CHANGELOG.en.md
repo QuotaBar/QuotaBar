@@ -10,7 +10,7 @@ Server moves, the website, and build or release scripts don't change the app its
 #### Added
 
 - Nous Portal: read automatically once Hermes Agent is signed in, with the daily, weekly and monthly limits, top-up credits and the total usable.
-- The menu panel has themes: Dark, Light, Terminal and Glass, picked under Appearance. Glass is frosted and see-through, and replaces the old Translucent switch.
+- The menu panel comes in Dark and Light, picked under Appearance; the Translucent switch is gone.
 
 #### Fixed
 

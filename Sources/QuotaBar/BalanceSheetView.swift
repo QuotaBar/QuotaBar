@@ -11,6 +11,7 @@ import QuotaCore
 /// No meter anywhere. A balance has no ceiling, so a meter of it only ever
 /// sat empty; the figures and the chart are the reading.
 struct BalanceSheetView: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     let id: ProviderID
     let sheet: BalanceSheet
@@ -92,7 +93,7 @@ struct BalanceSheetView: View {
             if !forExport, let note {
                 Text(note)
                     .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(ink.opacity(0.4))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -123,11 +124,11 @@ struct BalanceSheetView: View {
                     Text(QuotaFormat.amount(balance.total, code: balance.currency))
                         .font(.system(size: compact ? 17 : 20, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(balance.total > 0 ? Color.white : Palette.red)
+                        .foregroundStyle(balance.total > 0 ? ink : Palette.red)
                         .contentTransition(.numericText(value: balance.total))
                     Text(source(of: balance))
                         .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(ink.opacity(0.45))
                         .lineLimit(1)
                 }
             }
@@ -154,7 +155,7 @@ struct BalanceSheetView: View {
                 if forExport {
                     Text(shownPeriod.displayName)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(ink.opacity(0.8))
                 } else {
                     chips(KeyUsagePeriod.allCases.map { ($0, $0.displayName) }, selection: period) { period = $0 }
                 }
@@ -166,7 +167,7 @@ struct BalanceSheetView: View {
             Text(summaryLine)
                 .font(.system(size: 11, weight: .medium))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(ink.opacity(0.8))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             // An opened key draws its own days; the account's would repeat them.
@@ -216,11 +217,11 @@ struct BalanceSheetView: View {
                 let selected = option == style
                 Image(systemName: option == .bars ? "chart.bar.fill" : "chart.xyaxis.line")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(selected ? .white : .white.opacity(0.45))
+                    .foregroundStyle(selected ? ink : ink.opacity(0.45))
                     .frame(width: 24, height: 18)
                     .background(
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(Color.white.opacity(selected ? 0.13 : 0)))
+                            .fill(ink.opacity(selected ? 0.13 : 0)))
                     .contentShape(Rectangle())
                     .onTapGesture {
                         withAnimation(Motion.animation(Motion.spring)) {
@@ -231,7 +232,7 @@ struct BalanceSheetView: View {
             }
         }
         .padding(2)
-        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ink.opacity(0.06)))
     }
 
     @ViewBuilder
@@ -272,7 +273,7 @@ struct BalanceSheetView: View {
     private var empty: some View {
         Text(L10n.t("No usage \(shownPeriod.displayName.lowercased())", "\(shownPeriod.displayName)没有用量"))
             .font(.system(size: 11))
-            .foregroundStyle(.white.opacity(0.4))
+            .foregroundStyle(ink.opacity(0.4))
     }
 
     @ViewBuilder
@@ -287,7 +288,7 @@ struct BalanceSheetView: View {
                 }
             }
             .font(.system(size: 10))
-            .foregroundStyle(.white.opacity(0.4))
+            .foregroundStyle(ink.opacity(0.4))
             .contentShape(Rectangle())
             .onTapGesture {
                 guard hidden > 0 else { return }
@@ -301,13 +302,13 @@ struct BalanceSheetView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(ink.opacity(0.35))
                         .lineLimit(1)
                 }
             }
@@ -315,12 +316,12 @@ struct BalanceSheetView: View {
             VStack(alignment: .trailing, spacing: 1) {
                 Text(KeyUsageFigures(costs: figures).costLine)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(ink.opacity(0.85))
                 if let counts = Self.counts(requests: requests, tokens: tokens) {
                     Text(counts)
                         .font(.system(size: 9))
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(ink.opacity(0.4))
                 }
             }
         }
@@ -347,12 +348,12 @@ struct BalanceSheetView: View {
             ForEach(options, id: \.0) { value, label in
                 Text(label)
                     .font(.system(size: 10, weight: value == selection ? .semibold : .medium))
-                    .foregroundStyle(value == selection ? .white : .white.opacity(0.5))
+                    .foregroundStyle(value == selection ? ink : ink.opacity(0.5))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(Color.white.opacity(value == selection ? 0.13 : 0)))
+                            .fill(ink.opacity(value == selection ? 0.13 : 0)))
                     .contentShape(Rectangle())
                     .onTapGesture {
                         withAnimation(Motion.animation(Motion.spring)) { onSelect(value) }
@@ -360,7 +361,7 @@ struct BalanceSheetView: View {
             }
         }
         .padding(2)
-        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ink.opacity(0.06)))
     }
 }
 
@@ -369,6 +370,7 @@ struct BalanceSheetView: View {
 /// Usage as bars or a line over hours, days or months; the current one in
 /// full colour, and each one's figures on hover.
 struct UsageChart: View {
+    @Environment(\.panelInk) private var ink
     let buckets: [UsageBucket]
     let span: UsageBucket.Span
     let style: BalanceChartStyle
@@ -395,7 +397,7 @@ struct UsageChart: View {
                 }
                 .font(.system(size: 9))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.35))
+                .foregroundStyle(ink.opacity(0.35))
             }
         }
     }
@@ -405,7 +407,7 @@ struct UsageChart: View {
         return HStack(alignment: .bottom, spacing: gap) {
             ForEach(buckets) { bucket in
                 RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                    .fill(bucket.costTotal > 0 ? accent.opacity(isCurrent(bucket) ? 1 : 0.62) : Color.white.opacity(0.07))
+                    .fill(bucket.costTotal > 0 ? accent.opacity(isCurrent(bucket) ? 1 : 0.62) : ink.opacity(0.07))
                     .frame(height: max(2, size.height * bucket.costTotal / peak))
                     .frame(maxWidth: .infinity)
                     .help(detail(bucket))
@@ -481,6 +483,7 @@ struct UsageChart: View {
 /// One key opened from the list: today, seven and thirty days side by side,
 /// its last thirty days as a chart, and its models in the chosen period.
 private struct KeyDetailView: View {
+    @Environment(\.panelInk) private var ink
     let key: APIKeyUsage
     let period: KeyUsagePeriod
     let style: BalanceChartStyle
@@ -492,24 +495,24 @@ private struct KeyDetailView: View {
             HStack(spacing: 6) {
                 Label(L10n.t("All keys", "全部 Key"), systemImage: "chevron.left")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(ink.opacity(0.6))
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onBack)
                 Spacer(minLength: 6)
                 if let lastUsed = key.lastUsed {
                     Text(L10n.t("Last used \(QuotaFormat.age(of: lastUsed))", "最近使用：\(QuotaFormat.age(of: lastUsed))"))
                         .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(ink.opacity(0.4))
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(key.name)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink)
                     .lineLimit(1)
                 Text([key.maskedKey, key.isDisabled ? L10n.t("deleted", "已删除") : nil].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.35))
+                    .foregroundStyle(ink.opacity(0.35))
             }
             HStack(alignment: .top, spacing: 8) {
                 ForEach([KeyUsagePeriod.today, .last7, .last30]) { period in
@@ -517,16 +520,16 @@ private struct KeyDetailView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(period.displayName)
                             .font(.system(size: 9, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.45))
+                            .foregroundStyle(ink.opacity(0.45))
                         Text(figures?.costLine ?? "—")
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(.white.opacity(figures == nil ? 0.35 : 0.9))
+                            .foregroundStyle(ink.opacity(figures == nil ? 0.35 : 0.9))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         if let figures, let counts = BalanceSheetView.counts(requests: figures.requests, tokens: nil) {
                             Text(counts)
                                 .font(.system(size: 9))
-                                .foregroundStyle(.white.opacity(0.4))
+                                .foregroundStyle(ink.opacity(0.4))
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -542,22 +545,22 @@ private struct KeyDetailView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(L10n.t("Models · \(period.displayName.lowercased())", "\(period.displayName)用到的模型"))
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(ink.opacity(0.55))
                     ForEach(models) { model in
                         HStack(alignment: .firstTextBaseline) {
                             Text(model.model)
                                 .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.85))
+                                .foregroundStyle(ink.opacity(0.85))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer(minLength: 8)
                             Text(KeyUsageFigures(costs: model.costs).costLine)
                                 .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(.white.opacity(0.8))
+                                .foregroundStyle(ink.opacity(0.8))
                             if let counts = BalanceSheetView.counts(requests: model.requests, tokens: model.tokens) {
                                 Text(counts)
                                     .font(.system(size: 9))
-                                    .foregroundStyle(.white.opacity(0.4))
+                                    .foregroundStyle(ink.opacity(0.4))
                             }
                         }
                     }
@@ -581,6 +584,7 @@ extension UsageStore {
 /// percentage it does not have: the balance, spend today, over seven and
 /// over thirty days, and on the large card a chart of the thirty days.
 struct DeskBalanceCard: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     let id: ProviderID
     let sheet: BalanceSheet
@@ -594,12 +598,12 @@ struct DeskBalanceCard: View {
             Spacer(minLength: compact ? 6 : 10)
             Text(first.map { QuotaFormat.amount($0.total, code: $0.currency) } ?? "—")
                 .font(.system(size: compact ? 30 : 38, weight: .semibold, design: .monospaced))
-                .foregroundStyle(sheet.canCallAPI == false || (first?.total ?? 1) <= 0 ? Palette.figureRed : .white)
+                .foregroundStyle(sheet.canCallAPI == false || (first?.total ?? 1) <= 0 ? Palette.figureRed : ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             Text(caption)
                 .font(.system(size: compact ? 11 : 12))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(ink.opacity(0.55))
                 .lineLimit(1)
             if !compact {
                 Spacer(minLength: 10)
@@ -646,7 +650,7 @@ struct DeskBalanceCard: View {
     }
 
     private var divider: some View {
-        Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1, height: 28)
+        Rectangle().fill(ink.opacity(0.08)).frame(width: 1, height: 28)
     }
 }
 

@@ -332,7 +332,6 @@ struct MenuPanelView: View {
         .environment(\.colorScheme, theme.colorScheme)
         .environment(\.panelInk, theme.ink)
         .environment(\.panelBase, theme.base)
-        .fontDesign(theme.fontDesign)
         .foregroundStyle(theme.ink)
         .honoursReducedMotion()
     }

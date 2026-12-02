@@ -14,7 +14,10 @@ struct Meter: View {
     let tint: Color
     var style: MeterStyle
     var height: CGFloat = 5
-    var track: Color = Color.white.opacity(0.16)
+    /// nil: the panel ink at 16% — white wherever no theme reaches.
+    var track: Color? = nil
+    @Environment(\.panelInk) private var ink
+    private var trackFill: Color { track ?? ink.opacity(0.16) }
 
     private static let segment: CGFloat = 5
     private static let gap: CGFloat = 2
@@ -24,7 +27,7 @@ struct Meter: View {
         case .continuous:
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(track)
+                    Capsule().fill(trackFill)
                     if let percent, percent > 0 {
                         Capsule()
                             .fill(tint)
@@ -46,7 +49,7 @@ struct Meter: View {
                 HStack(spacing: Self.gap) {
                     ForEach(0..<count, id: \.self) { index in
                         RoundedRectangle(cornerRadius: 1, style: .continuous)
-                            .fill(index < lit ? tint : track)
+                            .fill(index < lit ? tint : trackFill)
                             .frame(width: width)
                     }
                 }

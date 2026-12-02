@@ -158,13 +158,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let index = arguments.firstIndex(of: "--theme-preview") {
             let directory = index + 1 < arguments.count ? arguments[index + 1] : "./themes"
+            if arguments.contains("--live") {
+                // This Mac's own readings, for checking every card a theme
+                // has to carry against real data.
+                let store = UsageStore()
+                if arguments.contains("--expanded") {
+                    // In memory only: `experience` is saved through updateExperience.
+                    store.experience.expandedCards = ProviderID.allCases.map(\.rawValue) + ["spend"]
+                }
+                store.refreshAll()
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(15))
+                    Snapshot.themePreview(directory: directory, store: store)
+                    NSApp.terminate(nil)
+                }
+                return
+            }
             Snapshot.themePreview(directory: directory)
             NSApp.terminate(nil)
-        }
-        if let index = arguments.firstIndex(of: "--theme-window") {
-            let name = index + 1 < arguments.count ? arguments[index + 1] : "glass"
-            Snapshot.themeWindow(theme: PanelTheme(rawValue: name) ?? .glass)
-            return
         }
         if let index = arguments.firstIndex(of: "--island-preview") {
             let directory = index + 1 < arguments.count ? arguments[index + 1] : "./island"
@@ -237,7 +248,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KimiCodeRenewal.allowInThisProcess()
         let store = UsageStore()
         self.store = store
-        ThemeStore.shared.migrate(translucent: store.experience.panelTranslucent)
         SettingsWindow.configure(store: store)
         MenuPanelController.shared.configure(store: store)
         coordinators.start(store: store)
