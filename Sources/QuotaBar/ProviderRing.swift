@@ -476,6 +476,7 @@ struct ProviderCallout: View {
 /// fired there — the pointer highlighted it and the click went nowhere —
 /// while the strip's tap gestures always have.
 struct CalloutButton: View {
+    @Environment(\.panelInk) private var ink
     let symbol: String
     let help: String
     /// When set, the glyph is scaled to fit a square of this side, so marks
@@ -523,11 +524,11 @@ struct CalloutButton: View {
 
     var body: some View {
         glyph
-            .foregroundStyle(.white.opacity(hovering ? 0.92 : 0.5))
+            .foregroundStyle(ink.opacity(hovering ? 0.92 : 0.5))
             .frame(width: box, height: box)
             .background(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color.white.opacity(hovering ? 0.10 : 0)))
+                    .fill(ink.opacity(hovering ? 0.10 : 0)))
             .scaleEffect(pressed ? 0.88 : 1)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }

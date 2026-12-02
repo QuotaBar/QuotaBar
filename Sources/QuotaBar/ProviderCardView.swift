@@ -10,6 +10,7 @@ import QuotaCore
 /// spend with its model breakdown, links — behind a caret that remembers
 /// whether it was open.
 struct ProviderCardView: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     let id: ProviderID
     /// The static version rendered into a PNG: no hover, no caret, no buttons.
@@ -32,7 +33,7 @@ struct ProviderCardView: View {
         .padding(.vertical, compact ? 6 : 10)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(forExport ? 0.06 : 0.05)))
+                .fill(ink.opacity(forExport ? 0.06 : 0.05)))
         .contextMenu { if !forExport { contextItems } }
     }
 
@@ -41,10 +42,10 @@ struct ProviderCardView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 7) {
-                ProviderGlyph(id: id, size: compact ? 13 : 16, tint: .white)
+                ProviderGlyph(id: id, size: compact ? 13 : 16, tint: ink)
                 Text(store.displayName(for: id))
                     .font(.system(size: compact ? 12 : 13, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink)
                     .lineLimit(1)
                     .layoutPriority(1)
                     .help(compact ? compactHeaderHelp : "")
@@ -68,7 +69,7 @@ struct ProviderCardView: View {
                     }
                 }
                 if let status = store.serviceStatus[id] {
-                    ServiceStatusMark(status: status, ink: .white.opacity(0.65))
+                    ServiceStatusMark(status: status, ink: ink.opacity(0.65))
                 }
                 // Beside the service status: the page may say all is well
                 // while this reading is hours old.
@@ -114,7 +115,7 @@ struct ProviderCardView: View {
                 ProgressView().controlSize(.mini)
                 Text(L10n.t("Loading…", "加载中…"))
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(ink.opacity(0.55))
             }
         case let .failed(message):
             failure(message)
@@ -127,7 +128,7 @@ struct ProviderCardView: View {
         case let .notice(message):
             Label(message, systemImage: "info.circle")
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(ink.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
             if id == .claude, !forExport {
                 ClaudeSignInRecovery(store: store, signIns: store.claudeSignIns)
@@ -135,7 +136,7 @@ struct ProviderCardView: View {
         case let .redirected(_, message):
             Label(message, systemImage: "arrow.turn.down.right")
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(ink.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
         case let .loaded(snapshot), let .stale(snapshot, _):
             VStack(alignment: .leading, spacing: compact ? 4 : 9) {
@@ -147,7 +148,7 @@ struct ProviderCardView: View {
                 } else if snapshot.windows.isEmpty {
                     Text(L10n.t("No quota windows reported.", "服务商未返回额度窗口。"))
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(ink.opacity(0.5))
                 }
                 ForEach(primary(snapshot)) { window in
                     QuotaRowView(store: store, id: id, window: window, compact: compact, allowsPick: !forExport)
@@ -202,7 +203,7 @@ struct ProviderCardView: View {
             Spacer()
             Image(systemName: "chevron.down")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(ink.opacity(0.45))
                 .rotationEffect(.degrees(expanded ? 180 : 0))
                 .frame(width: 44, height: 14)
                 .contentShape(Rectangle())
@@ -229,18 +230,18 @@ struct ProviderCardView: View {
                         .foregroundStyle(Color(hex: id.accentHex))
                     Text(L10n.t("Early resets", "限额重置次数"))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ink)
                     Spacer()
                     if let earned = credits.totalEarned, earned > credits.available {
                         Text(L10n.t("\(earned) given ·", "累计获得 \(earned) 次 ·"))
                             .font(.system(size: 11))
                             .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.45))
+                            .foregroundStyle(ink.opacity(0.45))
                     }
                     Text(L10n.t("\(credits.available) available", "\(credits.available) 次可用"))
                         .font(.system(size: 11, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(credits.available > 0 ? Color(hex: id.accentHex) : .white.opacity(0.5))
+                        .foregroundStyle(credits.available > 0 ? Color(hex: id.accentHex) : ink.opacity(0.5))
                 }
                 .contentShape(Rectangle())
                 .help(store.resetCreditHelp(credits))
@@ -272,7 +273,7 @@ struct ProviderCardView: View {
         return HStack(alignment: .bottom) {
             Text(L10n.t("Usage trend", "用量趋势"))
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(ink)
             Spacer(minLength: 12)
             if days.contains(where: { $0.tokens > 0 }) {
                 TrendBars(days: days, accent: Color(hex: id.accentHex))
@@ -280,7 +281,7 @@ struct ProviderCardView: View {
             } else {
                 Text(!store.logsReady ? L10n.t("Reading logs…", "正在读取日志…") : L10n.t("No data", "暂无数据"))
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(ink.opacity(0.45))
             }
         }
     }
@@ -294,13 +295,13 @@ struct ProviderCardView: View {
                 HStack {
                     Text(period.displayName(windowDays: store.cost.windowDays))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ink)
                     Spacer()
                     Text(usd > 0 || tokens > 0
                         ? "\(QuotaFormat.money(usd)) · \(QuotaFormat.compact(tokens)) tokens"
                         : L10n.t("No data", "暂无数据"))
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(usd > 0 || tokens > 0 ? 0.8 : 0.4))
+                        .foregroundStyle(ink.opacity(usd > 0 || tokens > 0 ? 0.8 : 0.4))
                 }
                 .contentShape(Rectangle())
                 .hoverDetail {
@@ -327,7 +328,7 @@ struct ProviderCardView: View {
             Spacer()
             Text(L10n.t("Updated \(QuotaFormat.age(of: snapshot.fetchedAt))", "更新于 \(QuotaFormat.age(of: snapshot.fetchedAt))"))
                 .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.35))
+                .foregroundStyle(ink.opacity(0.35))
         }
     }
 
@@ -335,10 +336,10 @@ struct ProviderCardView: View {
         Pressable(action: { NSWorkspace.shared.open(url) }) {
             Label(title, systemImage: symbol)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.75))
+                .foregroundStyle(ink.opacity(0.75))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Capsule().fill(Color.white.opacity(0.08)))
+                .background(Capsule().fill(ink.opacity(0.08)))
         }
         .help(url.absoluteString)
     }
@@ -401,6 +402,7 @@ struct ProviderCardView: View {
 /// width, so the image says an account is signed in and nothing about which —
 /// not even how long its address is.
 private struct AccountMosaic: View {
+    @Environment(\.panelInk) private var ink
     private let columns = 30
     private let rows = 3
     private let tile: CGFloat = 4
@@ -419,7 +421,7 @@ private struct AccountMosaic: View {
                     let rect = CGRect(
                         x: CGFloat(column) * tile, y: CGFloat(row) * tile,
                         width: tile, height: tile)
-                    context.fill(Path(rect), with: .color(.white.opacity(0.14 + Double(shade) * 0.06)))
+                    context.fill(Path(rect), with: .color(ink.opacity(0.14 + Double(shade) * 0.06)))
                 }
             }
         }
@@ -433,6 +435,7 @@ private struct AccountMosaic: View {
 /// footer that signs it — the app icon on its green tile with the name on
 /// the left, the address on the right, each said once.
 struct ShareableCard<Content: View>: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     @ViewBuilder let content: () -> Content
 
@@ -449,11 +452,11 @@ struct ShareableCard<Content: View>: View {
                 }
                 Text("QuotaBar")
                     .font(Design.wordmark(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(ink.opacity(0.85))
                 Spacer(minLength: 8)
                 Text("quota.bar")
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(ink.opacity(0.4))
             }
             .padding(.horizontal, 4)
         }

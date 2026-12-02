@@ -8,6 +8,8 @@ import QuotaCore
 /// fewer than two. Each card's bar lists its own accounts only — choosing
 /// one never moves the other card.
 struct AccountChoiceBar: View {
+    @Environment(\.panelBase) private var base
+    @Environment(\.panelInk) private var ink
     struct Choice: Identifiable {
         let id: String
         let label: String
@@ -26,14 +28,14 @@ struct AccountChoiceBar: View {
                     // not type-check in time with the choices inline.
                     let on = selected == choice.id
                     let weight: Font.Weight = on ? .semibold : .medium
-                    let ink: Color = on ? .black : .white.opacity(0.75)
-                    let fill: Color = on ? .white : .clear
+                    let label: Color = on ? base : ink.opacity(0.75)
+                    let fill: Color = on ? ink : .clear
                     Pressable(action: { onSelect(choice.id) }) {
                         Text(choice.label)
                             .font(.system(size: 11, weight: weight))
                             .lineLimit(1)
                             .truncationMode(.middle)
-                            .foregroundStyle(ink)
+                            .foregroundStyle(label)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
                             .background(Capsule().fill(fill))
@@ -42,7 +44,7 @@ struct AccountChoiceBar: View {
                 }
             }
             .padding(3)
-            .background(Capsule().fill(Color.white.opacity(0.08)))
+            .background(Capsule().fill(ink.opacity(0.08)))
             .help(help)
         }
     }

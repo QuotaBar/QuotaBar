@@ -24,6 +24,7 @@ struct RankedAccount: Identifiable {
 /// most left — the one to switch to. Past four, the ones with half and more
 /// left fold into a line of their own until it is clicked.
 struct RankedAccountsList: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     let accounts: [RankedAccount]
     let accent: Color
@@ -57,10 +58,10 @@ struct RankedAccountsList: View {
                             ? L10n.t("Fold the \(healthy.count) with plenty left", "收起 \(healthy.count) 个额度充足的")
                             : L10n.t("\(healthy.count) more with plenty left", "另外 \(healthy.count) 个额度充足"))
                             .font(.system(size: 10))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(ink.opacity(0.55))
                         Image(systemName: healthyOpen ? "chevron.up" : "chevron.down")
                             .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.35))
+                            .foregroundStyle(ink.opacity(0.35))
                         Spacer(minLength: 0)
                     }
                 }
@@ -69,7 +70,7 @@ struct RankedAccountsList: View {
     }
 
     private func dot(_ remaining: Double?) -> Color {
-        guard let remaining else { return .white.opacity(0.2) }
+        guard let remaining else { return ink.opacity(0.2) }
         if remaining < 10 { return Palette.alert(.critical) }
         if remaining < 50 { return Palette.amber }
         return Palette.live
@@ -80,7 +81,7 @@ struct RankedAccountsList: View {
             Circle().fill(dot(account.remaining)).frame(width: 6, height: 6)
             Text(account.label)
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.75))
+                .foregroundStyle(ink.opacity(0.75))
                 .lineLimit(1)
                 .truncationMode(.middle)
             if account.id == best {
@@ -92,17 +93,17 @@ struct RankedAccountsList: View {
             Spacer(minLength: 6)
             Text(figure(account))
                 .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(account.error != nil && account.snapshot == nil ? Palette.amber : .white.opacity(0.5))
+                .foregroundStyle(account.error != nil && account.snapshot == nil ? Palette.amber : ink.opacity(0.5))
                 .lineLimit(1)
                 .help(account.error ?? "")
             if !forExport {
                 Pressable(action: { onSwitch(account.id) }) {
                     Text(L10n.t("Use", "使用"))
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(ink.opacity(0.85))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 1)
-                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                        .background(Capsule().fill(ink.opacity(0.1)))
                 }
             }
         }
@@ -124,6 +125,7 @@ struct RankedAccountsList: View {
 /// the card reads, then every other one with what it has left and a button
 /// to have the card read it instead.
 struct KeyAccountsSection: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     @ObservedObject var keys: KeyAccountsModel
     let id: ProviderID
@@ -146,13 +148,13 @@ struct KeyAccountsSection: View {
             VStack(alignment: .leading, spacing: compact ? 6 : 8) {
                 Text(L10n.t("Keys", "Key"))
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink)
                 if let current = ranked.first(where: \.active) {
                     HStack(spacing: 6) {
                         Circle().fill(Color(hex: id.accentHex)).frame(width: 6, height: 6)
                         Text(current.label)
                             .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.9))
+                            .foregroundStyle(ink.opacity(0.9))
                             .lineLimit(1)
                         Spacer(minLength: 6)
                         Text(L10n.t("In use", "使用中"))

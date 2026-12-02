@@ -6,6 +6,7 @@ import QuotaCore
 
 struct AppearancePane: View {
     @ObservedObject var store: UsageStore
+    @ObservedObject private var themes = ThemeStore.shared
 
     var body: some View {
         SettingsCard(
@@ -89,12 +90,12 @@ struct AppearancePane: View {
                     selection: store.experience.panelDensity,
                     onSelect: { value in store.updateExperience { $0.panelDensity = value } })
             }
-            SettingToggle(
-                L10n.t("Translucent", "面板半透明"),
-                caption: L10n.t("Lets the desktop show through the panel.", "让桌面透过面板显示出来。"),
-                isOn: Binding(
-                    get: { store.experience.panelTranslucent },
-                    set: { value in store.updateExperience { $0.panelTranslucent = value } }))
+            SettingRow(L10n.t("Theme", "主题")) {
+                GlassSegmented(
+                    options: PanelTheme.allCases.map { (value: $0, label: $0.displayName) },
+                    selection: themes.theme,
+                    onSelect: { themes.theme = $0 })
+            }
             SettingToggle(
                 L10n.t("Show total spend", "显示花费卡片"),
                 isOn: Binding(

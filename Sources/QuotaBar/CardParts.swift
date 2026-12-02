@@ -8,6 +8,7 @@ import QuotaCore
 /// Providers spell their tiers every way ("Pro_plus", "pro"); the chip
 /// spells them one way.
 struct PlanChips: View {
+    @Environment(\.panelInk) private var ink
     let labels: [String]
     var help: String = ""
 
@@ -22,12 +23,12 @@ struct PlanChips: View {
                     Text(plan)
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .tracking(0.6)
-                        .foregroundStyle(.white.opacity(0.78))
+                        .foregroundStyle(ink.opacity(0.78))
                         .lineLimit(1)
                         .fixedSize()
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
-                        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .background(ink.opacity(0.10), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 }
             }
             .help(help)
@@ -86,6 +87,7 @@ struct ServiceStatusMark: View {
 
 /// The small spaced capitals over a group: "PIN TO", "TODAY".
 struct CapsLabel: View {
+    @Environment(\.panelInk) private var ink
     let text: String
 
     init(_ text: String) { self.text = text }
@@ -94,13 +96,14 @@ struct CapsLabel: View {
         Text(text.uppercased())
             .font(.system(size: 9, weight: .semibold, design: .monospaced))
             .tracking(0.6)
-            .foregroundStyle(.white.opacity(0.55))
+            .foregroundStyle(ink.opacity(0.55))
     }
 }
 
 /// A ring filled clockwise from twelve o'clock over a faint full track.
 /// Never quite empty, so a sliver says there is a reading.
 struct ArcRing: View {
+    @Environment(\.panelInk) private var ink
     /// 0...1.
     let fraction: Double
     let color: Color
@@ -109,7 +112,7 @@ struct ArcRing: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Color.white.opacity(track), lineWidth: lineWidth)
+            Circle().stroke(ink.opacity(track), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: max(0.012, min(fraction, 1)))
                 .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
@@ -122,13 +125,14 @@ struct ArcRing: View {
 /// caret when it opens a menu of the provider's other accounts. One run of
 /// text, so the caret cannot land before the address.
 struct AccountLine: View {
+    @Environment(\.panelInk) private var ink
     let text: String
     var caret = false
 
     var body: some View {
         (Text(text) + (caret ? Text(" ") + Text(Image(systemName: "chevron.down")).font(.system(size: 8, weight: .semibold)) : Text("")))
             .font(.system(size: 10, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.4))
+            .foregroundStyle(ink.opacity(0.4))
             .lineLimit(1)
             .truncationMode(.middle)
     }

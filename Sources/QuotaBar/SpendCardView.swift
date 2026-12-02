@@ -8,6 +8,7 @@ import QuotaCore
 /// 30 days), a ring by CLI with a gap between slices, the total counting up
 /// in its middle, and a legend whose rows open the model breakdown on hover.
 struct SpendCardView: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     var forExport = false
     @State private var period: SpendPeriod = .today
@@ -27,13 +28,13 @@ struct SpendCardView: View {
                     ProgressView().controlSize(.mini)
                     Text(L10n.t("Reading local session logs…", "正在读取本地会话日志…"))
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(ink.opacity(0.55))
                 }
                 .frame(maxWidth: .infinity, minHeight: 90)
             } else if slices.isEmpty {
                 Text(L10n.t("Nothing logged in this period.", "这段时间没有记录。"))
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(ink.opacity(0.45))
                     .frame(maxWidth: .infinity, minHeight: 90)
             } else {
                 HStack(spacing: 16) {
@@ -44,7 +45,7 @@ struct SpendCardView: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.05)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ink.opacity(0.05)))
         .contextMenu {
             if !forExport {
                 Button(L10n.t("Copy as Image", "复制为图片")) { copyImage() }
@@ -63,10 +64,10 @@ struct SpendCardView: View {
             if forExport {
                 Text(metric.displayName)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink)
                 Text(" · \(period.displayName(windowDays: store.cost.windowDays))")
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(ink.opacity(0.5))
             } else {
                 MetricPicker(store: store, metric: metric)
             }
@@ -102,12 +103,12 @@ struct SpendCardView: View {
             ForEach(SpendPeriod.allCases) { option in
                 Text(option.displayName(windowDays: store.cost.windowDays))
                     .font(.system(size: 11, weight: option == period ? .semibold : .medium))
-                    .foregroundStyle(option == period ? .white : .white.opacity(0.5))
+                    .foregroundStyle(option == period ? ink : ink.opacity(0.5))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 5)
                     .background(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(Color.white.opacity(option == period ? 0.13 : 0)))
+                            .fill(ink.opacity(option == period ? 0.13 : 0)))
                     .contentShape(Rectangle())
                     .onTapGesture {
                         withAnimation(Motion.animation(Motion.spring)) { period = option }
@@ -115,12 +116,14 @@ struct SpendCardView: View {
             }
         }
         .padding(2)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(ink.opacity(0.06)))
     }
 
     // MARK: Data
 
     private struct Slice: Identifiable {
+
+        @Environment(\.panelInk) private var ink
         let source: CostSource
         let value: Double
         let label: String
@@ -189,18 +192,18 @@ struct SpendCardView: View {
             }
             VStack(spacing: 0) {
                 if metric == .cost && !forExport {
-                    CountUpMoney(usd: spend.usd, font: .system(size: 15, weight: .semibold, design: .monospaced), compact: true)
+                    CountUpMoney(usd: spend.usd, font: .system(size: 15, weight: .semibold, design: .monospaced), color: ink, compact: true)
                 } else {
                     Text(centre.value)
                         .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ink)
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
                         .contentTransition(.numericText())
                 }
                 Text(centre.unit)
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
+                    .foregroundStyle(ink.opacity(0.45))
             }
             .frame(width: 60)
             .help(centre.exact + (spend.containsEstimates ? L10n.t(" · includes estimates", " · 含估算") : ""))
@@ -216,12 +219,12 @@ struct SpendCardView: View {
                     Circle().fill(Color(hex: slice.source.accentHex)).frame(width: 7, height: 7)
                     Text(slice.source.displayName)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ink)
                         .lineLimit(1)
                     Spacer(minLength: 6)
                     Text(slice.label)
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(ink.opacity(0.8))
                         .lineLimit(1)
                 }
                 .contentShape(Rectangle())
@@ -279,6 +282,7 @@ struct RingSector: Shape {
 /// rather than a menu, because this panel never activates the app and the
 /// menu would open behind whatever is in front.
 private struct MetricPicker: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     let metric: SpendMetric
     @State private var open = false
@@ -288,17 +292,17 @@ private struct MetricPicker: View {
         HStack(spacing: 5) {
             Text(metric.displayName)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(ink)
             Image(systemName: "chevron.down")
                 .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(ink.opacity(0.5))
                 .rotationEffect(.degrees(open ? 180 : 0))
         }
         .padding(.horizontal, 8)
         .frame(height: SpendHeader.row)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.white.opacity(hovered || open ? 0.10 : 0)))
+                .fill(ink.opacity(hovered || open ? 0.10 : 0)))
         .padding(.leading, -8)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
@@ -311,12 +315,12 @@ private struct MetricPicker: View {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(ink)
                             .opacity(option == metric ? 1 : 0)
                             .frame(width: 12)
                         Text(option.displayName)
                             .font(.system(size: 12, weight: option == metric ? .semibold : .regular))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(ink)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10)
@@ -341,6 +345,7 @@ private struct MetricPicker: View {
 /// The ⓘ as a button of the same size as its neighbours; a click shows
 /// where the figures come from.
 private struct InfoButton: View {
+    @Environment(\.panelInk) private var ink
     let text: String
     @State private var open = false
 
@@ -349,7 +354,7 @@ private struct InfoButton: View {
             .popover(isPresented: $open, arrowEdge: .bottom) {
                 Text(text)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(ink.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(12)
                     .frame(width: 240, alignment: .leading)

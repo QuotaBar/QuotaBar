@@ -7,6 +7,7 @@ import QuotaCore
 /// other config dir's with its session and weekly limits (issue #8). Nothing
 /// while Claude Code has only the one sign-in.
 struct ClaudeSignInsSection: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     @ObservedObject var signIns: ClaudeSignInsModel
     var compact = false
@@ -21,7 +22,7 @@ struct ClaudeSignInsSection: View {
             VStack(alignment: .leading, spacing: compact ? 6 : 8) {
                 Text(L10n.t("Accounts", "账号"))
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink)
                 cardRow
                 ForEach(Array(signIns.others.enumerated()), id: \.element.id) { index, reading in
                     otherRow(reading, number: index + 2)
@@ -54,13 +55,13 @@ struct ClaudeSignInsSection: View {
                 }
                 if let error = reading.error {
                     Text(hiding(error, of: reading, number: number))
-                        .foregroundStyle(reading.discardsCachedReading ? Color.white.opacity(0.5) : Palette.amber)
+                        .foregroundStyle(reading.discardsCachedReading ? ink.opacity(0.5) : Palette.amber)
                 } else if windows.isEmpty {
                     Text(L10n.t("Reading…", "读取中…"))
                 }
             }
             .font(.system(size: 10))
-            .foregroundStyle(.white.opacity(0.5))
+            .foregroundStyle(ink.opacity(0.5))
             .lineLimit(2)
             .padding(.leading, 12)
         }
@@ -76,17 +77,17 @@ struct ClaudeSignInsSection: View {
     private func header(_ identity: ClaudeProvider.Identity?, service: String, plan: String?, number: Int, onCard: Bool, title: String? = nil) -> some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(onCard ? accent : .white.opacity(0.2))
+                .fill(onCard ? accent : ink.opacity(0.2))
                 .frame(width: 6, height: 6)
             Text(title ?? (identity?.email == nil ? signIns.label(identity, number: number, masked: masked) : signIns.pickerLabel(service, masked: masked)))
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(onCard ? 0.9 : 0.7))
+                .foregroundStyle(ink.opacity(onCard ? 0.9 : 0.7))
                 .lineLimit(1)
                 .truncationMode(.middle)
             if let plan {
                 Text(plan.uppercased())
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(ink.opacity(0.6))
             }
             Spacer(minLength: 6)
             if onCard {

@@ -7,6 +7,7 @@ import QuotaCore
 /// signed in as first, each other one with the limit that bites first and
 /// a button to switch to it (issue #6). Nothing until an account is kept.
 struct CodexAccountsSection: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     @ObservedObject var accounts: CodexAccountsModel
     var compact = false
@@ -20,7 +21,7 @@ struct CodexAccountsSection: View {
             VStack(alignment: .leading, spacing: compact ? 6 : 8) {
                 Text(L10n.t("Accounts", "账号"))
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink)
                 if let active = activeAccount {
                     row(active, active: true)
                 }
@@ -59,24 +60,24 @@ struct CodexAccountsSection: View {
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(active ? Color(hex: ProviderID.codex.accentHex) : .white.opacity(0.2))
+                    .fill(active ? Color(hex: ProviderID.codex.accentHex) : ink.opacity(0.2))
                     .frame(width: 6, height: 6)
                 Text(accounts.label(account, masked: store.hidesAccount(forExport: forExport)))
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.white.opacity(active ? 0.9 : 0.7))
+                    .foregroundStyle(ink.opacity(active ? 0.9 : 0.7))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let plan = CodexProvider.planName(account.plan) {
                     Text(plan.uppercased())
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(ink.opacity(0.6))
                 }
                 Spacer(minLength: 6)
                 if !active, store.experience.codexAccountPin == account.id {
                     // A profile (#8) has the card read this one, not the CLI's.
                     Text(L10n.t("On the card", "卡片显示中"))
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(ink.opacity(0.6))
                 }
                 if active {
                     Text(L10n.t("In use", "使用中"))
@@ -86,10 +87,10 @@ struct CodexAccountsSection: View {
                     Pressable(action: { store.switchCodexAccount(account.id) }) {
                         Text(L10n.t("Switch", "切换"))
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(ink.opacity(0.85))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.white.opacity(0.1)))
+                            .background(Capsule().fill(ink.opacity(0.1)))
                     }
                     .disabled(accounts.working)
                     .help(L10n.t(
@@ -108,7 +109,7 @@ struct CodexAccountsSection: View {
                     }
                 }
                 .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(ink.opacity(0.5))
                 .lineLimit(2)
                 .padding(.leading, 12)
             }

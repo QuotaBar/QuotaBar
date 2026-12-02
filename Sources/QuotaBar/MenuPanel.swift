@@ -261,9 +261,14 @@ private struct PanelHeightKey: PreferenceKey {
 }
 
 struct MenuPanelView: View {
+
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     /// Off for off-screen renders, which draw a ScrollView's content as nothing.
     var scrollable = true
+    /// Renders a given theme instead of the chosen one — snapshots only.
+    var themeOverride: PanelTheme?
+    @ObservedObject private var themes = ThemeStore.shared
     @State private var footerHeight: CGFloat = 52
     /// Dragging a provider card: which one, the order as it stands mid-drag,
     /// and how far the card sits from its current slot. The order is saved
@@ -308,24 +313,15 @@ struct MenuPanelView: View {
                 cards
             }
 
-            PanelFooter(store: store)
+            PanelFooter(store: store, theme: theme)
                 .background(GeometryReader { proxy in
                     Color.clear.onAppear { footerHeight = proxy.size.height }
                 })
         }
         .frame(width: MenuPanelController.width)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: Design.radiusPanel, style: .continuous)
-            if store.experience.panelTranslucent {
-                shape.fill(.ultraThinMaterial).overlay(shape.fill(Color.black.opacity(0.55)))
-            } else {
-                shape.fill(Color.black)
-            }
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: Design.radiusPanel, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5))
-        .clipShape(RoundedRectangle(cornerRadius: Design.radiusPanel, style: .continuous))
+        .background { PanelBackground(theme: theme) }
+        .overlay(PanelEdge(theme: theme))
+        .clipShape(RoundedRectangle(cornerRadius: theme.panelRadius, style: .continuous))
         .overlay(alignment: .bottom) {
             if let notice = store.copiedNotice {
                 TransientPill(symbol: "checkmark.circle.fill", text: notice)
@@ -333,9 +329,15 @@ struct MenuPanelView: View {
             }
         }
         .animation(Motion.animation(Motion.spring), value: store.copiedNotice)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, theme.colorScheme)
+        .environment(\.panelInk, theme.ink)
+        .environment(\.panelBase, theme.base)
+        .fontDesign(theme.fontDesign)
+        .foregroundStyle(theme.ink)
         .honoursReducedMotion()
     }
+
+    private var theme: PanelTheme { themeOverride ?? themes.theme }
 
     private var cardSpacing: CGFloat { store.experience.panelDensity == .compact ? 4 : 8 }
 
@@ -469,7 +471,7 @@ struct MenuPanelView: View {
         VStack(spacing: 8) {
             Text(L10n.t("No providers are on.", "还没有开启服务商。"))
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(ink.opacity(0.7))
             CapsuleButton(title: L10n.t("Choose providers", "选择服务商")) {
                 MenuPanelController.shared.close()
                 SettingsWindow.open()
@@ -482,30 +484,31 @@ struct MenuPanelView: View {
 /// The one-time card after a first launch: what was switched on, and where
 /// to change it.
 private struct WelcomeCard: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "slider.horizontal.3")
                 .font(.system(size: 15))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(ink.opacity(0.7))
             VStack(alignment: .leading, spacing: 5) {
                 Text(L10n.t("Welcome to QuotaBar", "欢迎使用 QuotaBar"))
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink)
                 Text(L10n.t(
                     "We turned on the \(store.enabled.count) providers signed in on this Mac. Add or hide providers any time.",
                     "已按本机的登录情况开启 \(store.enabled.count) 个服务商，随时可以在设置里增减。"))
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(ink.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
                 Pressable(action: { MenuPanelController.shared.close(); SettingsWindow.open() }) {
                     Text(L10n.t("Open Settings", "打开设置"))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ink)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .background(Capsule().fill(Color.white.opacity(0.12)))
+                        .background(Capsule().fill(ink.opacity(0.12)))
                 }
                 .padding(.top, 2)
             }
@@ -517,12 +520,13 @@ private struct WelcomeCard: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ink.opacity(0.07)))
     }
 }
 
 /// A release that is ready or found, in the panel where it will be seen.
 private struct UpdateBanner: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
 
     var body: some View {
@@ -546,7 +550,7 @@ private struct UpdateBanner: View {
                 .foregroundStyle(Palette.live)
             Text(title)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(ink)
             Spacer()
             Pressable(action: perform) {
                 Text(action)
@@ -558,14 +562,18 @@ private struct UpdateBanner: View {
             }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ink.opacity(0.07)))
     }
 }
 
 // MARK: - Footer
 
 private struct PanelFooter: View {
+
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
+    let theme: PanelTheme
+    private var footerFill: Color { theme.footer }
 
     private var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String).map { "QuotaBar \($0)" } ?? "QuotaBar"
@@ -573,17 +581,17 @@ private struct PanelFooter: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5)
+            Rectangle().fill(ink.opacity(0.08)).frame(height: 0.5)
             HStack(spacing: 8) {
                 BreathingDot(active: store.failingProviders.isEmpty, color: store.failingProviders.isEmpty ? Palette.live : Palette.amber, pulse: store.tick)
                 // One line: the version, then when the next automatic refresh is.
                 HStack(spacing: 5) {
                     Text(version)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(ink.opacity(0.7))
                     Text("·")
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.3))
+                        .foregroundStyle(ink.opacity(0.3))
                     refreshLine
                 }
                 .lineLimit(1)
@@ -593,13 +601,13 @@ private struct PanelFooter: View {
                     MenuPanelController.shared.close()
                     SettingsWindow.open()
                 }
-                OptionsMenuButton(store: store)
+                OptionsMenuButton(store: store, ink: theme.ink)
                     .frame(width: 22, height: 22)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
         }
-        .background(Color(white: 0.06))
+        .background(footerFill)
     }
 
     /// Refreshes everything — every provider, the status pages and the logs
@@ -625,7 +633,7 @@ private struct PanelFooter: View {
             Text(store.isForceRefreshing ? L10n.t("Refreshing…", "正在刷新…") : refreshStatus(now: context.date))
                 .font(.system(size: 11))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(ink.opacity(0.45))
                 .help(refreshHelp)
         }
     }
@@ -661,16 +669,18 @@ private struct PanelFooter: View {
 /// The footer's "…" menu: everything the panel can do that is not a number.
 private struct OptionsMenuButton: NSViewRepresentable {
     let store: UsageStore
+    var ink: Color = .white
 
     func makeNSView(context: Context) -> NSButton {
         let button = NSButton(image: NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: L10n.t("Options", "选项")) ?? NSImage(), target: context.coordinator, action: #selector(Coordinator.show(_:)))
         button.isBordered = false
-        button.contentTintColor = NSColor.white.withAlphaComponent(0.6)
+        button.contentTintColor = NSColor(ink).withAlphaComponent(0.6)
         button.toolTip = L10n.t("Options", "选项")
         return button
     }
 
     func updateNSView(_ nsView: NSButton, context: Context) {
+        nsView.contentTintColor = NSColor(ink).withAlphaComponent(0.6)
         context.coordinator.store = store
     }
 
@@ -760,6 +770,7 @@ final class ClosureTarget: NSObject {
 /// Under the cards, when some are hidden from the panel: how many, their
 /// marks, and a way to show them again.
 struct HiddenProvidersNote: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     let hidden: [ProviderID]
 
@@ -771,9 +782,9 @@ struct HiddenProvidersNote: View {
                 .font(.system(size: 11))
             HStack(spacing: -3) {
                 ForEach(hidden.prefix(6)) { id in
-                    ProviderGlyph(id: id, size: 12, tint: .white.opacity(0.7))
+                    ProviderGlyph(id: id, size: 12, tint: ink.opacity(0.7))
                         .frame(width: 16, height: 16)
-                        .background(Circle().fill(Color.white.opacity(0.08)))
+                        .background(Circle().fill(ink.opacity(0.08)))
                 }
             }
             Spacer(minLength: 4)
@@ -796,7 +807,7 @@ struct HiddenProvidersNote: View {
             .menuIndicator(.hidden)
             .fixedSize()
         }
-        .foregroundStyle(.white.opacity(0.5))
+        .foregroundStyle(ink.opacity(0.5))
         .padding(.horizontal, 6)
         .padding(.top, 2)
     }

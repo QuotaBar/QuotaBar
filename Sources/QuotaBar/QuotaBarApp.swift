@@ -156,6 +156,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             WidgetConceptBoard.render(directory: directory)
             NSApp.terminate(nil)
         }
+        if let index = arguments.firstIndex(of: "--theme-preview") {
+            let directory = index + 1 < arguments.count ? arguments[index + 1] : "./themes"
+            Snapshot.themePreview(directory: directory)
+            NSApp.terminate(nil)
+        }
+        if let index = arguments.firstIndex(of: "--theme-window") {
+            let name = index + 1 < arguments.count ? arguments[index + 1] : "glass"
+            Snapshot.themeWindow(theme: PanelTheme(rawValue: name) ?? .glass)
+            return
+        }
         if let index = arguments.firstIndex(of: "--island-preview") {
             let directory = index + 1 < arguments.count ? arguments[index + 1] : "./island"
             Snapshot.islandPreview(directory: directory)
@@ -227,6 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KimiCodeRenewal.allowInThisProcess()
         let store = UsageStore()
         self.store = store
+        ThemeStore.shared.migrate(translucent: store.experience.panelTranslucent)
         SettingsWindow.configure(store: store)
         MenuPanelController.shared.configure(store: store)
         coordinators.start(store: store)

@@ -80,6 +80,7 @@ struct SparklineView: View {
 /// Three at most, then how many more. One running out within the day is
 /// marked, and the soonest says where to spend it.
 struct ResetCreditDeadlines: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     let provider: ProviderID
     let credits: ResetCredits
@@ -101,13 +102,13 @@ struct ResetCreditDeadlines: View {
                                 .foregroundStyle(warn ?? accent.opacity(0.8))
                             Text(credit.title ?? L10n.t("Full reset", "完整重置"))
                                 .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(warn == nil ? 0.7 : 0.9))
+                                .foregroundStyle(ink.opacity(warn == nil ? 0.7 : 0.9))
                                 .lineLimit(1)
                             Spacer(minLength: Design.space2)
                             Text(QuotaFormat.creditExpiry(credit, format: prefs.resetTimeFormat, clock: prefs.clockStyle))
                                 .font(.system(size: 11))
                                 .monospacedDigit()
-                                .foregroundStyle(warn ?? .white.opacity(0.5))
+                                .foregroundStyle(warn ?? ink.opacity(0.5))
                                 .lineLimit(1)
                         }
                         if index == hinted, let warn, let hint = ResetCreditCheck.spendHint(for: provider) {
@@ -125,7 +126,7 @@ struct ResetCreditDeadlines: View {
                 if listed.count > 3 {
                     Text(L10n.t("+\(listed.count - 3) more", "另 \(listed.count - 3) 次"))
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .foregroundStyle(ink.opacity(0.45))
                         .padding(.leading, 16)
                 }
             }
@@ -139,6 +140,7 @@ struct ResetCreditDeadlines: View {
 /// amount at the end, and beneath it what it is and when it runs out, marked
 /// once that is within the day.
 struct BalanceCreditRow: View {
+    @Environment(\.panelInk) private var ink
     @ObservedObject var store: UsageStore
     let window: UsageWindow
     let accent: Color
@@ -154,7 +156,7 @@ struct BalanceCreditRow: View {
                         .foregroundStyle(warn ?? accent)
                     Text(window.displayName)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ink)
                         .lineLimit(1)
                     Spacer(minLength: Design.space2)
                     Text(credit.amount)
@@ -173,12 +175,12 @@ struct BalanceCreditRow: View {
                             Text(QuotaFormat.creditExpiry(
                                 ResetCredit(expiresAt: expiresAt), format: prefs.resetTimeFormat, clock: prefs.clockStyle))
                                 .monospacedDigit()
-                                .foregroundStyle(warn ?? .white.opacity(0.5))
+                                .foregroundStyle(warn ?? ink.opacity(0.5))
                                 .lineLimit(1)
                         }
                     }
                     .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(ink.opacity(0.5))
                     .padding(.leading, 17)
                 }
             }

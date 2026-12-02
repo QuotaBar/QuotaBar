@@ -210,6 +210,75 @@ enum Snapshot {
     /// The island, off-screen: the collapsed strip with its glow at rest and
     /// alerting, then the open panel on each page and in each chart style.
     /// Uses the sample providers and the real preferences otherwise.
+    /// The menu panel in every theme, over a desktop-like backdrop so the
+    /// glass has something to show through.
+    static func themePreview(directory: String) {
+        let url = URL(fileURLWithPath: directory, isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        L10n.override = .zhHans
+        for theme in PanelTheme.allCases {
+            let backdrop = ZStack {
+                Color(hex: "1B1036")
+                RadialGradient(colors: [Color(hex: "3F6CFF"), .clear], center: UnitPoint(x: 0.25, y: 0.3), startRadius: 0, endRadius: 320)
+                RadialGradient(colors: [Color(hex: "FF5FA2"), .clear], center: UnitPoint(x: 0.85, y: 0.75), startRadius: 0, endRadius: 300)
+                RadialGradient(colors: [Color(hex: "FFB84D"), .clear], center: UnitPoint(x: 0.7, y: 0.15), startRadius: 0, endRadius: 220)
+            }
+            let view = MenuPanelView(store: makeStore(selected: nil), scrollable: false, themeOverride: theme)
+                .padding(28)
+                .background(backdrop)
+            let appearance = NSAppearance(named: theme == .light ? .aqua : .darkAqua)
+            appearance?.performAsCurrentDrawingAppearance {
+                render(view, to: url, name: "theme-\(theme.rawValue)", backing: Color(hex: "1B1036"))
+            }
+        }
+        L10n.override = ConfigStore.shared.language
+    }
+
+    /// The panel in a real, translucent window at the top right of the
+    /// screen, so the glass shows the actual desktop through it. Stays until
+    /// the process is killed.
+    static func themeWindow(theme: PanelTheme) {
+        L10n.override = .zhHans
+        let size = NSHostingView(rootView: MenuPanelView(store: makeStore(selected: nil), scrollable: false, themeOverride: theme)).fittingSize
+        let height = min(size.height, 640)
+        let host = NSHostingView(rootView:
+            MenuPanelView(store: makeStore(selected: nil), scrollable: false, themeOverride: theme)
+                .frame(height: height, alignment: .top)
+                .clipShape(RoundedRectangle(cornerRadius: theme.panelRadius, style: .continuous)))
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: size.width, height: height),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .statusBar
+        panel.appearance = NSAppearance(named: theme == .light ? .aqua : .darkAqua)
+        host.sizingOptions = []
+        host.frame = NSRect(x: 0, y: 0, width: size.width, height: height)
+        panel.contentView = host
+        panel.setContentSize(NSSize(width: size.width, height: height))
+        if let screen = NSScreen.main {
+            let frame = screen.visibleFrame
+            panel.setFrameOrigin(NSPoint(x: frame.maxX - size.width - 12, y: frame.maxY - height - 6))
+        }
+        // A wallpaper behind it, with shapes and type, so the blur has
+        // something to frost.
+        let wall = NSWindow(
+            contentRect: panel.frame.insetBy(dx: -60, dy: -40),
+            styleMask: [.borderless], backing: .buffered, defer: false)
+        wall.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1)
+        wall.contentView = NSHostingView(rootView: ZStack {
+            LinearGradient(colors: [Color(hex: "2B5CFF"), Color(hex: "8E3BFF"), Color(hex: "FF4F8B"), Color(hex: "FFB23F")], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle().fill(Color(hex: "00E0B8")).frame(width: 220).offset(x: -60, y: -160)
+            Circle().fill(Color(hex: "FFE14D")).frame(width: 160).offset(x: 90, y: 180)
+            Text("Hello\nQuota").font(.system(size: 96, weight: .black)).foregroundStyle(.white).offset(x: 10, y: -20)
+        })
+        wall.orderFrontRegardless()
+        panel.orderFrontRegardless()
+        print("THEME_WINDOW \(Int(panel.frame.minX)) \(Int((NSScreen.screens.first?.frame.maxY ?? 0) - panel.frame.maxY)) \(Int(panel.frame.width)) \(Int(panel.frame.height))")
+        fflush(stdout)
+    }
+
     static func islandPreview(directory: String) {
         let url = URL(fileURLWithPath: directory, isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
