@@ -189,7 +189,7 @@ struct SettingsView: View {
             buildStamp
         }
         .padding(Design.space2)
-        .padding(.top, Design.titlebarInset)
+        .padding(.top, Design.settingsTitlebarInset)
         .frame(width: Design.sidebarWidth)
         .background(Design.sidebarSurface)
     }
@@ -311,7 +311,7 @@ struct SettingsView: View {
                     .help(section.subtitle)
             }
             .padding(.horizontal, Design.space6)
-            .padding(.top, Design.titlebarInset)
+            .padding(.top, Design.settingsTitlebarInset)
             .padding(.bottom, Design.space4)
 
             if scrollable {

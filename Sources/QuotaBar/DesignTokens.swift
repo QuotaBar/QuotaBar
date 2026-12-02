@@ -45,6 +45,9 @@ enum Design {
     static let sidebarWidth: CGFloat = 180
     /// Clears the traffic lights once the titlebar is transparent.
     static let titlebarInset: CGFloat = 30
+    /// The settings window has a toolbar-height titlebar, so the buttons sit
+    /// lower and further in; its sidebar and pane header start below them.
+    static let settingsTitlebarInset: CGFloat = 44
 
     /// Low-contrast fill used for cards and tiles.
     static let surface = Color.primary.opacity(0.05)

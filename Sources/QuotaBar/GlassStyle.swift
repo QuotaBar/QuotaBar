@@ -211,6 +211,14 @@ struct WindowChrome: NSViewRepresentable {
             // to be worth getting out of the way, so give it minimise too.
             window.styleMask.insert(.miniaturizable)
             window.isMovableByWindowBackground = true
+            // An empty unified toolbar: without one the close, minimise and
+            // zoom buttons sit tight in the corner of a short titlebar, unlike
+            // every other app with a sidebar. The toolbar makes the titlebar
+            // the standard height and insets the buttons to match.
+            if window.toolbar == nil {
+                window.toolbar = NSToolbar(identifier: "QuotaBarSettingsChrome")
+            }
+            window.toolbarStyle = .unified
             // Without this the system still draws a hairline under the
             // titlebar, which cuts across the sidebar and the first card.
             window.titlebarSeparatorStyle = .none
