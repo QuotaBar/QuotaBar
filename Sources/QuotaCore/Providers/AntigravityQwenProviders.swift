@@ -17,6 +17,13 @@ public struct AntigravityProvider: QuotaProvider {
     public init() {}
 
     static let base = "https://cloudcode-pa.googleapis.com/v1internal"
+    /// Where the Antigravity CLI (1.5) asks, and the quota it counts against:
+    /// the Gemini and the Claude and GPT groups, each with a 5-hour and a
+    /// weekly limit, with Gemini 4 Hydrogen in the Gemini one. The address
+    /// above answers for the same sign-in with an older pool the CLI no
+    /// longer spends, so it read 0% used while the 5-hour limit was down to
+    /// 5%. Measured 2026-12-02.
+    static let dailyBase = "https://daily-cloudcode-pa.googleapis.com/v1internal"
 
     public func isConfigured(config: ConfigStore) -> Bool {
         AntigravityLocal.isInstalled || AntigravityCLI.executable() != nil
@@ -106,15 +113,29 @@ public struct AntigravityProvider: QuotaProvider {
             "Google 不再接受 Antigravity 保存的登录，请打开 Antigravity 重新登录。")
     }
 
-    /// The quota from Google's Cloud Code API, with the token the app saved.
+    /// The quota from Google's Cloud Code API, with the token the app saved:
+    /// the address the CLI spends against first, the older one only when
+    /// that one gives nothing.
     static func readCloud(accessToken: String) async throws -> UsageSnapshot {
+        var failure: Error = ProviderError.badResponse
+        for base in [dailyBase, base] {
+            do {
+                return try await readCloud(base: base, accessToken: accessToken)
+            } catch {
+                failure = error
+            }
+        }
+        throw failure
+    }
+
+    static func readCloud(base: String, accessToken: String) async throws -> UsageSnapshot {
         let headers = [
             "Authorization": "Bearer \(accessToken)",
             "Accept": "application/json",
             "User-Agent": Self.userAgent(version: AntigravityLocal.installedVersion),
         ]
         let metadata = #"{"metadata":{"ideType":"ANTIGRAVITY","platform":"PLATFORM_UNSPECIFIED","pluginType":"GEMINI"}}"#
-        let assist = try? await HTTP.post(URL(string: "\(Self.base):loadCodeAssist")!, headers: headers, jsonBody: metadata)
+        let assist = try? await HTTP.post(URL(string: "\(base):loadCodeAssist")!, headers: headers, jsonBody: metadata)
             .requireOK().json(CodeAssist.self)
         let projectBody = assist?.projectID.map { #"{"project":"\#($0)"}"# } ?? "{}"
         let plan = assist?.planName
@@ -122,22 +143,25 @@ public struct AntigravityProvider: QuotaProvider {
         // The summary the app itself shows: each family with its 5-hour and
         // weekly limit. The model list below has the 5-hour share alone, so
         // a week half spent read as 0%.
-        let summary = (try? await HTTP.post(URL(string: "\(Self.base):retrieveUserQuotaSummary")!, headers: headers, jsonBody: projectBody)
+        let summary = (try? await HTTP.post(URL(string: "\(base):retrieveUserQuotaSummary")!, headers: headers, jsonBody: projectBody)
             .requireOK())
             .flatMap { try? AntigravityLocal.parseSummary($0.data) }?.windows ?? []
-        let covered = Set(summary.compactMap(\.scope))
-        if Family.allCases.allSatisfy({ covered.contains($0.name) }) {
-            return UsageSnapshot(planName: plan, windows: summary)
-        }
-
+        // Asked even when the summary has every family: the summary names
+        // no models, and the list is where a new one like Gemini 4 Hydrogen
+        // shows up under its family.
         var quotas: [ModelQuota] = []
-        if let models = try? await HTTP.post(URL(string: "\(Self.base):fetchAvailableModels")!, headers: headers, jsonBody: projectBody)
+        if let models = try? await HTTP.post(URL(string: "\(base):fetchAvailableModels")!, headers: headers, jsonBody: projectBody)
             .requireOK().json(AvailableModels.self)
         {
             quotas = Self.quotas(from: models)
         }
+        if base == Self.dailyBase, summary.isEmpty, quotas.isEmpty, assist == nil {
+            // Nothing at all from this address: the older one is tried, and
+            // its own answer says whether the sign-in was turned down.
+            throw ProviderError.badResponse
+        }
         if !quotas.contains(where: { $0.remainingFraction != nil }), summary.isEmpty {
-            let response = try await HTTP.post(URL(string: "\(Self.base):retrieveUserQuota")!, headers: headers, jsonBody: projectBody)
+            let response = try await HTTP.post(URL(string: "\(base):retrieveUserQuota")!, headers: headers, jsonBody: projectBody)
                 .requireOK()
             quotas = Self.quotas(from: try response.json(UserQuota.self))
         }
@@ -315,7 +339,7 @@ public struct AntigravityProvider: QuotaProvider {
         var byLabel: [String: ModelQuota] = [:]
         for (modelID, model) in response.models ?? [:] {
             guard let info = model.quotaInfo, model.isInternal != true, !tab.contains(modelID),
-                  let label = model.displayName?.nilIfEmpty ?? model.label?.nilIfEmpty
+                  let label = model.displayName?.nilIfEmpty ?? model.label?.nilIfEmpty ?? unnamedModels(modelID)
             else { continue }
             let next = ModelQuota(
                 modelID: modelID,
@@ -327,6 +351,16 @@ public struct AntigravityProvider: QuotaProvider {
             byLabel[label] = next
         }
         return byLabel.values.sorted(by: ordered)
+    }
+
+    /// Models people pick that the list sends with no name of their own:
+    /// `gemini-4-hydrogen-sonar` is the Gemini 4 Hydrogen the CLI offers
+    /// (agy 1.5.22, 2026-12-02). Matched on the id's start, so another
+    /// variant of the model gets the same name. Plumbing stays unnamed.
+    static func unnamedModels(_ modelID: String) -> String? {
+        let names = ["gemini-4-hydrogen": "Gemini 4 Hydrogen"]
+        let id = modelID.lowercased()
+        return names.first { id.hasPrefix($0.key) }?.value
     }
 
     /// Several buckets can name one model; the emptiest one is the binding.
@@ -363,7 +397,13 @@ public struct AntigravityProvider: QuotaProvider {
         var windows: [UsageWindow] = []
         for family in Family.allCases.map(Optional.some) + [nil] {
             if let family, covered.contains(family.name) {
-                windows += summary.filter { $0.scope == family.name }
+                // The family's models in the hover, as the model list names them.
+                let members = (byFamily[family] ?? []).sorted(by: ordered).map(\.label)
+                windows += summary.filter { $0.scope == family.name }.map { window in
+                    var window = window
+                    if window.note == nil, !members.isEmpty { window.note = members.joined(separator: ", ") }
+                    return window
+                }
             } else {
                 windows += modelWindows((byFamily[family] ?? []).sorted(by: ordered), family: family)
             }

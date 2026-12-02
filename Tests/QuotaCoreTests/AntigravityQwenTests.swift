@@ -87,6 +87,57 @@ final class AntigravityParsingTests: XCTestCase {
         XCTAssertEqual(snapshot.windows.map(\.scope), ["Gemini", "Claude and GPT"])
     }
 
+    /// Recorded from daily-cloudcode-pa on 2026-12-02, trimmed: the summary
+    /// names no models, the list has Gemini 4 Hydrogen under an id alone and
+    /// the Claude 5.5 models with no quota yet.
+    func testTheCLIsQuotaListsGemini4HydrogenUnderGemini() throws {
+        let summary = """
+        {"groups":[
+          {"displayName":"Gemini Models","buckets":[
+            {"bucketId":"gemini-weekly","window":"weekly","resetTime":"2026-12-09T14:16:43Z","remainingFraction":0.75477976},
+            {"bucketId":"gemini-5h","window":"5h","resetTime":"2026-12-02T19:16:43Z","remainingFraction":0.0521564}]},
+          {"displayName":"Claude and GPT models","buckets":[
+            {"bucketId":"3p-weekly","window":"weekly","resetTime":"2026-12-09T17:32:36Z","remainingFraction":1},
+            {"bucketId":"3p-5h","window":"5h","resetTime":"2026-12-02T22:32:36Z","remainingFraction":1}]}]}
+        """
+        let models = """
+        {"models":{
+          "gemini-4-hydrogen-sonar":{"modelProvider":"MODEL_PROVIDER_GOOGLE","quotaInfo":{"remainingFraction":0.0521564,"resetTime":"2026-12-02T19:16:43Z"}},
+          "gemini-3-flash":{"displayName":"Gemini 3 Flash","modelProvider":"MODEL_PROVIDER_GOOGLE","quotaInfo":{"remainingFraction":0.0521564,"resetTime":"2026-12-02T19:16:43Z"}},
+          "gemini-3.8-flash-tiered":{"modelProvider":"MODEL_PROVIDER_GOOGLE","quotaInfo":{"remainingFraction":0.0521564,"resetTime":"2026-12-02T19:16:43Z"}},
+          "claude-opus-5-5-disabled":{"displayName":"Claude Opus 5.5","modelProvider":"MODEL_PROVIDER_ANTHROPIC"}
+        }}
+        """
+        let snapshot = try AntigravityProvider.parse(summary: Data(summary.utf8), models: Data(models.utf8), plan: "Google AI Pro")
+        XCTAssertEqual(snapshot.windows.map(\.scope), ["Gemini", "Gemini", "Claude and GPT", "Claude and GPT"])
+        let gemini = snapshot.windows.filter { $0.scope == "Gemini" }
+        XCTAssertEqual(gemini.map(\.windowSeconds), [18_000, 604_800])
+        XCTAssertEqual(gemini[0].usedPercent ?? 0, 94.8, accuracy: 0.1)
+        XCTAssertEqual(gemini[0].note, "Gemini 3 Flash, Gemini 4 Hydrogen")
+        XCTAssertNil(snapshot.windows.last?.note, "a model with no quota is not listed")
+    }
+
+    func testOnlyKnownUnnamedModelsGetAName() {
+        XCTAssertEqual(AntigravityProvider.unnamedModels("gemini-4-hydrogen-sonar"), "Gemini 4 Hydrogen")
+        XCTAssertNil(AntigravityProvider.unnamedModels("gemini-3.8-flash-tiered"))
+        XCTAssertNil(AntigravityProvider.unnamedModels("chat_20706"))
+    }
+
+    func testT3sCLIIsFoundActiveVersionFirst() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let root = home.appendingPathComponent(".t3/tools/antigravity-acp/darwin-arm64")
+        for version in ["aaa", "zzz"] {
+            let dir = root.appendingPathComponent("versions/\(version)")
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let binary = dir.appendingPathComponent("antigravity")
+            try Data().write(to: binary)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+        }
+        try Data(#"{"releaseId":"zzz"}"#.utf8).write(to: root.appendingPathComponent("active.json"))
+        XCTAssertEqual(AntigravityClients.t3Binaries(home: home).map { $0.deletingLastPathComponent().lastPathComponent }, ["zzz", "aaa"])
+    }
+
     func testTheUserAgentNamesTheInstalledVersion() {
         XCTAssertEqual(AntigravityProvider.userAgent(version: nil), "antigravity")
         XCTAssertEqual(AntigravityProvider.userAgent(version: ""), "antigravity")

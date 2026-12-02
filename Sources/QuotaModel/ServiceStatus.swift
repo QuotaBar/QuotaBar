@@ -207,7 +207,7 @@ public enum StatusPages {
         case .antigravity: .googleCloud(product: "Gemini")
         case .copilot: .statuspage(api: URL(string: "https://www.githubstatus.com")!)
         case .windsurf: .statuspage(api: URL(string: "https://status.windsurf.com")!)
-        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory: nil
+        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory, .nous: nil
         }
     }
 
@@ -224,7 +224,7 @@ public enum StatusPages {
         case .antigravity: URL(string: "https://status.cloud.google.com")
         case .copilot: URL(string: "https://www.githubstatus.com")
         case .windsurf: URL(string: "https://status.windsurf.com")
-        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory: nil
+        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory, .nous: nil
         }
     }
 

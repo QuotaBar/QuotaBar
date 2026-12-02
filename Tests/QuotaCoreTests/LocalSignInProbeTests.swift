@@ -27,7 +27,8 @@ final class LocalSignInProbeTests: XCTestCase {
         print("PROBE \(name) plan=\(snapshot.planName ?? "-") account=\(account)")
         for window in snapshot.windows {
             print("PROBE \(name)   \(window.title): used \(window.usedPercent.map { String(format: "%.1f%%", $0) } ?? "?")"
-                + " \(window.detail ?? "") resets \(window.resetsAt.map { "\($0)" } ?? "-")")
+                + " \(window.detail ?? "") resets \(window.resetsAt.map { "\($0)" } ?? "-")"
+                + (window.note.map { " models: \($0)" } ?? ""))
         }
     }
 

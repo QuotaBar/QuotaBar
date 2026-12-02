@@ -788,6 +788,7 @@ public enum ProviderRegistry {
         case .augment: AugmentProvider()
         case .amp: AmpProvider()
         case .factory: FactoryProvider()
+        case .nous: NousProvider()
         }
     }
 

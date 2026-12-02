@@ -5,6 +5,17 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ## Unreleased
 
+### 2026-12-02
+
+#### Added
+
+- Nous Portal: read automatically once Hermes Agent is signed in, with the daily, weekly and monthly limits, top-up credits and the total usable.
+
+#### Fixed
+
+- Antigravity now reads the quota the current Antigravity CLI spends: it showed an older pool, which stayed at 0% however much Gemini 4 Hydrogen was used. Hovering the Gemini group lists its models, Gemini 4 Hydrogen among them.
+- When Google is signed in only through T3 Code, Antigravity's sign-in is renewed once it runs out.
+
 ### 2026-11-30
 
 #### Changed

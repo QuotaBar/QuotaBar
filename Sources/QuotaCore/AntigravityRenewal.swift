@@ -216,8 +216,10 @@ public enum AntigravityClients {
     nonisolated(unsafe) private static var cache: (stamp: String, clients: [AntigravityClient])?
 
     public static func installed() -> [AntigravityClient] {
-        for path in AntigravityLocal.appPaths {
-            let binary = URL(fileURLWithPath: path).appendingPathComponent("Contents/Resources/bin/language_server")
+        let apps = AntigravityLocal.appPaths.map {
+            URL(fileURLWithPath: $0).appendingPathComponent("Contents/Resources/bin/language_server")
+        }
+        for binary in apps + t3Binaries() {
             guard let attributes = try? FileManager.default.attributesOfItem(atPath: binary.path) else { continue }
             let stamp = "\(binary.path)|\(attributes[.size] ?? 0)|\((attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
             if let cached = lock.withLock({ cache }), cached.stamp == stamp { return cached.clients }
@@ -227,6 +229,21 @@ public enum AntigravityClients {
             if !clients.isEmpty { return clients }
         }
         return []
+    }
+
+    /// The Antigravity CLI T3 Code downloads for itself, for a Mac that signs
+    /// in to Google only through T3: the one it runs now, then any other it
+    /// keeps. It carries the same clients, and its sign-in lands in the same
+    /// keychain item QuotaBar reads.
+    static func t3Binaries(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [URL] {
+        let root = home.appendingPathComponent(".t3/tools/antigravity-acp/darwin-arm64", isDirectory: true)
+        let versions = root.appendingPathComponent("versions", isDirectory: true)
+        let active = (try? Data(contentsOf: root.appendingPathComponent("active.json")))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["releaseId"] as? String
+        let all = ((try? FileManager.default.contentsOfDirectory(atPath: versions.path)) ?? []).sorted()
+        let ordered = (active.map { [$0] } ?? []) + all.filter { $0 != active }
+        return ordered.map { versions.appendingPathComponent($0).appendingPathComponent("antigravity") }
+            .filter { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
     /// Every pairing of the client ids and secrets the file holds, each id

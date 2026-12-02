@@ -5,6 +5,17 @@
 
 ## 未发布
 
+### 2026-12-02
+
+#### 新增
+
+- 新增 Nous Portal：用 Hermes Agent 登录后自动读取，显示每日、每周、每月额度，以及充值额度和可用总额。
+
+#### 修复
+
+- Antigravity 改读新版 Antigravity CLI 实际消耗的额度：之前显示的是旧额度池，用了 Gemini 4 Hydrogen 也一直是 0%。Gemini 组悬停时会列出 Gemini 4 Hydrogen 等组内模型。
+- 只通过 T3 Code 登录 Google 时，Antigravity 的登录过期后也能自动续期。
+
 ### 2026-11-30
 
 #### 调整
