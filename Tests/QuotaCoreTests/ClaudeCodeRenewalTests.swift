@@ -99,6 +99,29 @@ final class ClaudeCodeRenewalTests: XCTestCase {
         XCTAssertEqual(found.lastPathComponent, "2.1.280")
     }
 
+    func testTheDesktopAppsClaudeCodeIsFoundNewestFirst() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let support = home.appendingPathComponent("Library/Application Support/Claude")
+        for version in ["2.1.9", "2.1.334"] {
+            let macOS = support.appendingPathComponent("claude-code/\(version)/0a42002829ef/claude.app/Contents/MacOS")
+            try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
+            FileManager.default.createFile(
+                atPath: macOS.appendingPathComponent("claude").path, contents: Data(), attributes: [.posixPermissions: 0o755])
+        }
+        // The sandbox's Linux build is never picked.
+        let vm = support.appendingPathComponent("claude-code-vm/2.1.400")
+        try FileManager.default.createDirectory(at: vm, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: vm.appendingPathComponent("claude").path, contents: Data(), attributes: [.posixPermissions: 0o755])
+
+        let found = ClaudeCodeRenewal.desktopAppBinaries(home: home)
+        XCTAssertEqual(found.count, 2)
+        XCTAssertTrue(found[0].path.hasSuffix("claude-code/2.1.334/0a42002829ef/claude.app/Contents/MacOS/claude"))
+        let picked = try XCTUnwrap(ClaudeCodeRenewal.claudeBinary(home: home))
+        if !picked.path.hasPrefix(home.path) { return }
+        XCTAssertEqual(picked, found[0])
+    }
+
     /// Half an hour after a renewal that took; five minutes after one that
     /// failed, so a moment offline does not cost half an hour of old figures.
     func testALaunchWaitsHalfAnHourAfterSuccessAndFiveMinutesAfterFailure() async {

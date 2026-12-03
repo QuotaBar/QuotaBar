@@ -93,7 +93,28 @@ public enum ClaudeCodeRenewal {
         {
             candidates.append(versions.appendingPathComponent(newest))
         }
+        // Last, the one the Claude desktop app keeps for its Code tab: on a
+        // Mac with only the app, the only Claude Code there is.
+        candidates.append(contentsOf: desktopAppBinaries(home: home))
         return CLIRenewal.firstExecutable(candidates)
+    }
+
+    /// `~/Library/Application Support/Claude/claude-code/<version>/<build>/
+    /// claude.app/Contents/MacOS/claude`, newest version first. Not
+    /// `claude-code-vm`: that one is a Linux build for the app's sandbox.
+    static func desktopAppBinaries(home: URL) -> [URL] {
+        let fm = FileManager.default
+        let root = home.appendingPathComponent("Library/Application Support/Claude/claude-code")
+        let versions = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? [])
+            .filter { !$0.hasPrefix(".") }
+            .sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+        return versions.flatMap { version -> [URL] in
+            let folder = root.appendingPathComponent(version)
+            return ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? [])
+                .filter { !$0.hasPrefix(".") }
+                .sorted()
+                .map { folder.appendingPathComponent("\($0)/claude.app/Contents/MacOS/claude") }
+        }
     }
 
     /// Asked once per binary — its path and when it was written — and given

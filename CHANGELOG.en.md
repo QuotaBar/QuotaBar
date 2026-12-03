@@ -7,6 +7,10 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ### 2026-12-03
 
+#### Fixed
+
+- With only the Claude desktop app and no separate `claude` command installed, an expired Claude sign-in now renews on its own instead of staying on old figures with "could not find `claude`".
+
 #### Changed
 
 - Antigravity's plan chip reads just Ultra or Pro, without "Google AI", so the side dock no longer cuts the title short.
