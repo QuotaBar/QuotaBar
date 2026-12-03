@@ -5,6 +5,12 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ## Unreleased
 
+### 2026-12-03
+
+#### Changed
+
+- Antigravity's plan chip reads just Ultra or Pro, without "Google AI", so the side dock no longer cuts the title short.
+
 ### 2026-12-02
 
 #### Added

@@ -147,7 +147,7 @@ final class AntigravityParsingTests: XCTestCase {
     func testThePlanIsTheSubscriptionNotTheCodeAssistTier() throws {
         let both = #"{"currentTier":{"id":"free-tier","name":"Antigravity"},"paidTier":{"id":"g1-pro-tier","name":"Google AI Pro"},"cloudaicompanionProject":"aicode-consumers"}"#
         let assist = try JSONDecoder().decode(AntigravityProvider.CodeAssist.self, from: Data(both.utf8))
-        XCTAssertEqual(assist.planName, "Google AI Pro")
+        XCTAssertEqual(assist.planName, "Pro")
         XCTAssertEqual(assist.projectID, "aicode-consumers")
         let free = #"{"currentTier":{"id":"free-tier","name":"Antigravity"}}"#
         XCTAssertEqual(try JSONDecoder().decode(AntigravityProvider.CodeAssist.self, from: Data(free.utf8)).planName, "Antigravity")

@@ -213,8 +213,13 @@ public struct AntigravityProvider: QuotaProvider {
             cloudaicompanionProject?.id?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         }
 
+        /// "Google AI Ultra" reads as "Ultra": the card already says whose
+        /// plan it is, and the long name crowds the title out of the dock.
         var planName: String? {
-            paidTier?.name?.nilIfEmpty ?? currentTier?.name?.nilIfEmpty
+            guard let name = paidTier?.name?.nilIfEmpty ?? currentTier?.name?.nilIfEmpty else { return nil }
+            let prefix = "Google AI "
+            guard name.hasPrefix(prefix), name.count > prefix.count else { return name }
+            return String(name.dropFirst(prefix.count))
         }
 
         struct Project: Decodable {
