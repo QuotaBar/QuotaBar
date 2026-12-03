@@ -440,7 +440,11 @@ final class StatusItemTip: NSObject {
 
     @objc private func hideNotification() { hide() }
 
-    @objc func mouseEntered(with event: NSEvent) {
+    // Named outright: on a plain NSObject, Swift would export these as
+    // `mouseEnteredWith:` / `mouseExitedWith:`, and the tracking area's
+    // `mouseEntered:` then raised an unrecognized-selector exception at
+    // every hover, and the hint never showed.
+    @objc(mouseEntered:) func mouseEntered(with event: NSEvent) {
         showTask?.cancel()
         showTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.delay)
@@ -449,7 +453,7 @@ final class StatusItemTip: NSObject {
         }
     }
 
-    @objc func mouseExited(with event: NSEvent) { hide() }
+    @objc(mouseExited:) func mouseExited(with event: NSEvent) { hide() }
 
     func hide() {
         showTask?.cancel()

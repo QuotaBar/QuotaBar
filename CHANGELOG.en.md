@@ -10,6 +10,7 @@ Server moves, the website, and build or release scripts don't change the app its
 #### Fixed
 
 - With only the Claude desktop app and no separate `claude` command installed, an expired Claude sign-in now renews on its own instead of staying on old figures with "could not find `claude`".
+- The hint over the menu-bar icon ("click for usage, right-click for the menu") shows again on hover; every move onto or off the icon used to raise an error and it never appeared.
 
 #### Changed
 
