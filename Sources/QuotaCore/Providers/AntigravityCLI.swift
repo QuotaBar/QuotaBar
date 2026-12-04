@@ -8,11 +8,20 @@ import Foundation
 /// spends nothing; it is run in an empty folder of its own, so no project's
 /// settings or tools come with it. Starting agy takes a few seconds, so a
 /// reading is kept for five minutes.
+///
+/// The CLI is also the only reader that still has the Gemini group: since
+/// early December 2026 Google's `retrieveUserQuotaSummary` answers the
+/// cloud route with Claude and GPT alone, and the model list carries just
+/// the Gemini 5-hour share, so the card lost the Gemini weekly limit
+/// (81% left in the CLI, nowhere on the card). The CLI gets the group from
+/// a second Google service it signs in to separately. So the copy T3 Code
+/// downloads (`antigravity`, the same CLI, 1.5.23) counts as one too, for a
+/// Mac with no `agy` of its own. Measured 2026-12-05.
 enum AntigravityCLI {
     static let maxAge: TimeInterval = 300
 
     static func executable() -> String? {
-        ToolRunner.locate("agy") ?? geminiBundled()
+        ToolRunner.locate("agy") ?? geminiBundled() ?? AntigravityClients.t3Binaries().first?.path
     }
 
     /// The `agy` Gemini.app ships (issue #11, CodexBar #5113): the same
@@ -105,13 +114,20 @@ enum AntigravityCLI {
                 windows.append(UsageWindow(
                     title: "\(WindowTitle.forSeconds(seconds)) · \(scope)",
                     usedPercent: (1 - remaining) * 100,
-                    resetsAt: LocalCredentials.parseFlexibleISO(bucket.resetTime),
+                    resetsAt: resetDate(bucket.resetTime),
                     windowSeconds: seconds,
                     scope: scope))
             }
         }
         guard !windows.isEmpty else { throw ProviderError.badResponse }
         return UsageSnapshot(windows: windows, source: "agy")
+    }
+
+    /// A group nobody has used yet comes with `1970-01-01T00:00:00Z`, the
+    /// timestamp at its zero value: no reset, not one long past.
+    static func resetDate(_ raw: String?) -> Date? {
+        guard let date = LocalCredentials.parseFlexibleISO(raw), date.timeIntervalSince1970 > 86_400 else { return nil }
+        return date
     }
 
     private final class Cache: @unchecked Sendable {

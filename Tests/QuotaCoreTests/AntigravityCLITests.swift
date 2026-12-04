@@ -60,6 +60,25 @@ final class AntigravityCLITests: XCTestCase {
         XCTAssertEqual(snapshot.sourceLabel, "Antigravity CLI")
     }
 
+    /// antigravity 1.5.23, 2026-12-05: a group not used yet resets at the epoch.
+    func testAnUnusedGroupHasNoResetTime() throws {
+        let json = """
+        {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
+          {"name":"Gemini Models","buckets":[
+            {"id":"gemini-weekly","window":"weekly","remaining_fraction":0.8108,"reset_time":"2026-12-10T14:04:44Z"},
+            {"id":"gemini-5h","window":"5h","remaining_fraction":0.6716,"reset_time":"2026-12-05T00:20:34Z"}]},
+          {"name":"Claude and GPT models","buckets":[
+            {"id":"3p-weekly","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"},
+            {"id":"3p-5h","window":"5h","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}
+        """
+        let snapshot = try AntigravityCLI.parseReport(Data(json.utf8))
+        XCTAssertEqual(snapshot.windows.map(\.scope), ["Gemini", "Gemini", "Claude and GPT", "Claude and GPT"])
+        XCTAssertEqual(snapshot.windows[1].usedPercent ?? 0, 18.92, accuracy: 0.01, "the Gemini weekly limit")
+        XCTAssertNotNil(snapshot.windows[1].resetsAt)
+        XCTAssertNil(snapshot.windows[2].resetsAt)
+        XCTAssertNil(snapshot.windows[3].resetsAt)
+    }
+
     func testADisabledLimitIsLeftOut() throws {
         let snapshot = try AntigravityCLI.parseReport(Data(report(disabled: true).utf8))
         XCTAssertEqual(snapshot.windows.count, 3)
