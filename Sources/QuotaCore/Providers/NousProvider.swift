@@ -234,19 +234,20 @@ public struct NousProvider: QuotaProvider {
                 windowSeconds: 2_592_000))
         }
 
-        // Balances beside the bars: rollover, bought and the total usable.
+        // Balances beside the bars: rollover, bought and the total usable,
+        // each only when there is something in it, so no row reads "$0.00".
         let purchased = QwenProvider.number(root["purchased_credits_remaining"])
             ?? QwenProvider.number(access["purchased_credits_remaining"])
         let rows: [(String, String, Double?)] = [
-            ("nous-rollover", L10n.t("Rollover credits", "结转额度"), QwenProvider.number(subscription["rollover_credits"]).flatMap { $0 > 0 ? $0 : nil }),
+            ("nous-rollover", L10n.t("Rollover credits", "结转额度"), QwenProvider.number(subscription["rollover_credits"])),
             ("nous-top-up", L10n.t("Top-up credits", "充值额度"), purchased),
             ("nous-total", L10n.t("Total usable", "可用总额"), QwenProvider.number(access["total_usable_credits"])),
         ]
         for (id, title, amount) in rows {
-            guard let amount else { continue }
+            guard let amount, amount > 0 else { continue }
             var window = UsageWindow(title: title)
             window.id = id
-            window.credit = CreditAmount(amount: QuotaFormat.usd(max(0, amount)))
+            window.credit = CreditAmount(amount: QuotaFormat.usd(amount))
             window.extra = true
             windows.append(window)
         }

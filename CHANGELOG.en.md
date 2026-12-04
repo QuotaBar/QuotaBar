@@ -5,6 +5,12 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ## Unreleased
 
+### 2026-12-04
+
+#### Changed
+
+- The Nous Portal card no longer shows top-up, rollover or total usable rows when they are empty, so there is no row of $0.00.
+
 ### 2026-12-03
 
 #### Fixed

@@ -55,6 +55,17 @@ final class NousProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.windows.first { $0.id == "nous-top-up" }?.credit?.amount, "$3.00")
     }
 
+    func testEmptyBalancesAreLeftOut() throws {
+        let snapshot = try NousProvider.parse(json("""
+        {"subscription":{"plan":"Ultra","rollover_credits":0},
+         "purchased_credits_remaining":0,
+         "paid_service_access":{"total_usable_credits":0,"purchased_credits_remaining":0},
+         "usage_window":{"gauges":[{"id":"week","scope":"all","used_bp":100}]}}
+        """))
+        XCTAssertEqual(snapshot.windows.filter(\.extra).count, 0, "no top-up, rollover or total row reads $0.00")
+        XCTAssertEqual(snapshot.windows.count, 1)
+    }
+
     func testNothingToShowIsABadResponse() {
         XCTAssertThrowsError(try NousProvider.parse(json(#"{"subscription":{},"usage_window":null}"#)))
         XCTAssertThrowsError(try NousProvider.parse(json(#"{"error":"nope"}"#)))
