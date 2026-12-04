@@ -5,6 +5,12 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ## Unreleased
 
+### 2026-12-05
+
+#### Added
+
+- "Print receipt" at the top right of the spend card: today's or yesterday's spend as a till receipt, with tokens and dollars by CLI and model, the totals, and where each provider's limit stands, fed out of the printer a line at a time; copy it as an image or save it as a PNG.
+
 ### 2026-12-04
 
 #### Changed

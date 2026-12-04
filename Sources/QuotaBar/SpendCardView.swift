@@ -48,6 +48,7 @@ struct SpendCardView: View {
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ink.opacity(0.05)))
         .contextMenu {
             if !forExport {
+                Button(L10n.t("Print Receipt…", "打印小票…")) { ReceiptStudio.open(store: store) }
                 Button(L10n.t("Copy as Image", "复制为图片")) { copyImage() }
                 Button(L10n.t("Share weekly card…", "分享周用量卡片…")) { ShareStudio.open(store: store) }
             }
@@ -75,6 +76,10 @@ struct SpendCardView: View {
             if !forExport {
                 HStack(spacing: 4) {
                     InfoButton(text: sourcesNote)
+                    CalloutButton(symbol: "receipt", help: L10n.t("Print receipt", "打印小票"),
+                                  glyphSide: SpendHeader.glyph, box: SpendHeader.row) {
+                        ReceiptStudio.open(store: store)
+                    }
                     CalloutButton(symbol: "square.and.arrow.up", help: L10n.t("Share usage card", "分享用量卡片"),
                                   glyphSide: SpendHeader.glyph, box: SpendHeader.row) {
                         ShareStudio.open(store: store)
