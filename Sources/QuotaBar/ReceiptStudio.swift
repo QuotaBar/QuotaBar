@@ -157,11 +157,24 @@ struct ReceiptData: Equatable {
         return L10n.t("Economy", "经济舱")
     }
 
+    /// Nothing spent in the period: there is nothing to itemise, so no
+    /// receipt comes out at all.
+    var isEmpty: Bool { usd <= 0 && tokens == 0 }
+
+    /// What the printer says instead of printing an empty receipt.
+    var emptyNotice: String {
+        let who = source.map { $0.displayName + " " } ?? ""
+        switch period {
+        case .today: return L10n.t("No \(who)spend today yet — nothing to print", "\(who)今天还没有消费，打不出小票")
+        case .yesterday: return L10n.t("No \(who)spend yesterday — nothing to print", "\(who)昨天没有消费，打不出小票")
+        case .window: return L10n.t("No \(who)spend in \(windowDays) days — nothing to print", "\(who)近 \(windowDays) 天没有消费，打不出小票")
+        }
+    }
+
     /// The stamp the figures earn: the rarest feat first.
     var autoStamp: StampFace {
         let models = lines.reduce(0) { $0 + $1.models.count }
         let hour = Calendar.current.component(.hour, from: printedAt)
-        if usd <= 0 && tokens == 0 { return StampFace(text: L10n.t("OFFLINE", "今日断网"), shape: .square) }
         if tokens >= 1_000_000_000 { return StampFace(text: L10n.t("BILLION CLUB", "十亿俱乐部"), shape: .round) }
         if quotas.contains(where: { $0.windows.contains { $0.percent >= 90 } }) {
             return StampFace(text: L10n.t("SQUEEZED DRY", "额度榨干"), shape: .square)
@@ -1123,6 +1136,8 @@ struct ReceiptStudioView: View {
 
     private var ready: Bool { store.logsReady || store.cost.hasData }
     private var isPrinting: Bool { printing != nil }
+    /// A receipt is out of the slot: there was something to print.
+    private var hasPaper: Bool { data.map { !$0.isEmpty } ?? false }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1174,11 +1189,11 @@ struct ReceiptStudioView: View {
                 key(L10n.t("Print", "打印"), "printer.fill", prominent: true) { print() }
                     .disabled(!ready)
                 key(L10n.t("Copy", "复制"), "doc.on.doc") { tear { copy() } }
-                    .disabled(data == nil)
+                    .disabled(!hasPaper)
                 key(L10n.t("Save", "保存"), "square.and.arrow.down") { tear { save() } }
-                    .disabled(data == nil)
+                    .disabled(!hasPaper)
                 key(L10n.t("Share", "分享"), "square.and.arrow.up") { tear { share() } }
-                    .disabled(data == nil)
+                    .disabled(!hasPaper)
             }
             slot
         }
@@ -1363,7 +1378,14 @@ struct ReceiptStudioView: View {
 
     private var paperRun: some View {
         ZStack(alignment: .top) {
-            if let data {
+            if let data, data.isEmpty {
+                Text(data.emptyNotice)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 40)
+                    .padding(.horizontal, 24)
+            } else if let data {
                 ReceiptPaper(data: data, customer: customer, template: template, stamp: stamp, tornTop: torn)
                     .background(GeometryReader { proxy in
                         Color.clear.preference(key: PaperHeightKey.self, value: proxy.size.height)
@@ -1378,7 +1400,7 @@ struct ReceiptStudioView: View {
                     .padding(.top, 48)
             }
         }
-        .frame(width: Printer.width, height: max(paperHeight, data == nil ? 120 : 0) + Printer.tail, alignment: .top)
+        .frame(width: Printer.width, height: max(paperHeight, hasPaper ? 0 : 120) + Printer.tail, alignment: .top)
         // Held up in the showcase, not left behind it.
         .opacity(showcase == nil ? 1 : 0)
         // Cut off above the slot only, so a torn receipt can tilt past the sides.
@@ -1390,7 +1412,7 @@ struct ReceiptStudioView: View {
             paperHeight = height
             // New figures under a receipt already out: shown at once.
             if changed && !isPrinting { fed = height }
-            onHeight(Printer.titlebar + 224 + height + Printer.tail)
+            onHeight(Printer.titlebar + 224 + (hasPaper ? height : 120) + Printer.tail)
         }
     }
 
@@ -1411,7 +1433,15 @@ struct ReceiptStudioView: View {
             drop = 0
             tilt = 0
             fed = 0
-            data = ReceiptData.make(store: store, period: period, source: source)
+            let next = ReceiptData.make(store: store, period: period, source: source)
+            data = next
+            // Nothing spent: the printer says so instead of feeding paper.
+            if next.isEmpty {
+                paperHeight = 0
+                onHeight(Printer.titlebar + 224 + 120 + Printer.tail)
+                printing = nil
+                return
+            }
             // One pass of layout first, so the paper's height is known.
             try? await Task.sleep(for: .milliseconds(60))
             if Motion.reduced {
@@ -1442,7 +1472,7 @@ struct ReceiptStudioView: View {
 
     /// Tears the receipt off at the slot, then hands it on.
     private func tear(then action: @escaping () -> Void) {
-        guard data != nil else { return }
+        guard hasPaper else { return }
         if isPrinting {
             printing?.cancel()
             printing = nil
