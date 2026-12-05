@@ -312,6 +312,11 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     public var resetCreditNotify: Bool = true
     /// A second reminder in the last hour before such a deadline.
     public var resetCreditLastCall: Bool = false
+    /// Reminders 30 and 5 minutes before an early reset runs out.
+    public var resetCreditFinalCalls: Bool = true
+    /// Spends a Codex reset two minutes before it runs out. Off unless asked
+    /// for: a reset spent cannot be taken back.
+    public var resetCreditAutoRedeem: Bool = false
     /// The run-out reminders already sent, by `ResetCreditNotice.key`.
     public var resetCreditNotified: [String] = []
     /// Providers hidden per surface, by raw value: still enabled, still read,
@@ -395,7 +400,7 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
         case reduceMotion, islandGlow, islandSweepAlways, islandAutoPeek, islandOpensOnHover, islandIconsOnly, islandWidePanel, islandChart, widgetSortsByUrgency
         case deskCards, deskCardsMigrated
         case hideWhenSharing, hotkey, paceAlerts, localAPI, iCloudSync, proxy, betaUpdates
-        case resetEffects, resetNotify, resetCreditNotify, resetCreditLastCall, resetCreditNotified, hiddenProviders, cardWindows, cardWindowsKnown, hiddenWindows
+        case resetEffects, resetNotify, resetCreditNotify, resetCreditLastCall, resetCreditFinalCalls, resetCreditAutoRedeem, resetCreditNotified, hiddenProviders, cardWindows, cardWindowsKnown, hiddenWindows
         case keyAccounts, activeKeyAccounts
         case placeWindows, placeWindowsSeeded
         case spendBudget, budgetNotified, balanceFloor, balanceFloorNotified, balanceChart, weeklyDigest, weeklyDigestSent
@@ -446,6 +451,8 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
         resetNotify = choice(.resetNotify, d.resetNotify)
         resetCreditNotify = value(.resetCreditNotify, d.resetCreditNotify)
         resetCreditLastCall = value(.resetCreditLastCall, d.resetCreditLastCall)
+        resetCreditFinalCalls = value(.resetCreditFinalCalls, d.resetCreditFinalCalls)
+        resetCreditAutoRedeem = value(.resetCreditAutoRedeem, d.resetCreditAutoRedeem)
         resetCreditNotified = value(.resetCreditNotified, d.resetCreditNotified)
         hiddenProviders = value(.hiddenProviders, d.hiddenProviders)
         cardWindows = value(.cardWindows, d.cardWindows)

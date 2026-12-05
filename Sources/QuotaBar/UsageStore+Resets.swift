@@ -131,6 +131,7 @@ extension UsageStore {
             updateExperience { $0.resetCreditNotified = Array(($0.resetCreditNotified + reminders).suffix(24)) }
         }
         scheduleLastCalls(id, snapshot)
+        if id == .codex { scheduleAutoRedeems(snapshot) }
         guard !notices.isEmpty, experience.resetCreditNotify, notificationsReady, notificationsAvailable, !isPrivacyMasked else { return }
         for notice in notices { post(notice, credits: snapshot.resetCredits) }
     }
@@ -181,15 +182,17 @@ extension UsageStore {
             "\(name)还剩 \(credit.amount)，\(when)，过期作废。")
     }
 
-    /// Hands the system this reading's last calls, an hour before each
-    /// deadline within the day, and takes back the ones it set for this
+    /// Hands the system this reading's last calls, ahead of each deadline
+    /// within the day, and takes back the ones it set for this
     /// account that the reading no longer lists — spent, or switched off.
     private func scheduleLastCalls(_ id: ProviderID, _ snapshot: UsageSnapshot) {
         guard notificationsAvailable else { return }
         let center = UNUserNotificationCenter.current()
         let prefix = "bar.quota.reset-credit." + ResetCreditCheck.lastCallPrefix(provider: id, account: snapshot.account)
-        let wanted = experience.resetCreditNotify && experience.resetCreditLastCall && notificationsReady
-            ? ResetCreditCheck.lastCalls(provider: id, snapshot: snapshot) : []
+        let wanted = experience.resetCreditNotify && notificationsReady
+            ? ResetCreditCheck.lastCalls(
+                provider: id, snapshot: snapshot,
+                lastHour: experience.resetCreditLastCall, final: experience.resetCreditFinalCalls) : []
         if !isPrivacyMasked {
             for call in wanted { center.add(lastCallRequest(call, provider: id)) }
         }
@@ -204,11 +207,22 @@ extension UsageStore {
     private func lastCallRequest(_ call: ResetCreditLastCall, provider: ProviderID) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.subtitle = provider.displayName
-        let when = L10n.t("expires in an hour", "1 小时后到期")
+        let minutes = Int(call.lead / 60)
+        let hour = call.lead == ResetCreditCheck.lastCallLead
+        let when = hour
+            ? L10n.t("expires in an hour", "1 小时后到期")
+            : L10n.t("expires in \(minutes) minutes", "\(minutes) 分钟后到期")
         switch call.deadline.item {
         case let .reset(credit):
-            content.title = L10n.t("An early reset expires in an hour", "限额重置还有 1 小时过期")
+            content.title = hour
+                ? L10n.t("An early reset expires in an hour", "限额重置还有 1 小时过期")
+                : L10n.t("An early reset expires in \(minutes) minutes", "限额重置还有 \(minutes) 分钟过期")
             content.body = Self.resetReminder(credit, provider: provider, when: when)
+            if provider == .codex, experience.resetCreditAutoRedeem, credit.id != nil {
+                content.body += L10n.t(
+                    " While QuotaBar is running, it will use it 2 minutes before then.",
+                    "QuotaBar 运行时会在到期前 2 分钟自动使用。")
+            }
         case let .credit(name, credit):
             content.title = L10n.t("A credit expires in an hour", "额度还有 1 小时过期")
             content.body = Self.creditReminder(name, credit, when: when)
@@ -238,5 +252,102 @@ extension UsageStore {
         lines += QuotaFormat.creditLines(
             credits.credits, format: experience.resetTimeFormat, clock: experience.clockStyle)
         return lines.joined(separator: "\n")
+    }
+}
+
+// MARK: - Spending a Codex reset before it runs out
+
+/// A Codex reset waiting for its moment, and the account it belongs to.
+struct PendingRedeem {
+    let account: String
+    let plan: ResetAutoRedeem
+    let task: Task<Void, Never>
+}
+
+extension UsageStore {
+    /// How long before a reset is spent the Mac is kept from idling to sleep
+    /// and the app from napping, so the moment is not slept through.
+    private static let redeemAwakeLead: TimeInterval = 8 * 60
+
+    /// Lines up the resets this reading lists, and drops this account's that
+    /// it no longer does. A count without its list — the list could not be
+    /// read — leaves what is lined up alone.
+    func scheduleAutoRedeems(_ snapshot: UsageSnapshot) {
+        guard experience.resetCreditAutoRedeem, let credits = snapshot.resetCredits,
+              let account = experience.codexAccountPin ?? LocalCredentials.codexAuth()?.accountId
+        else { return }
+        if credits.available > 0, credits.credits.isEmpty { return }
+        let plans = credits.available > 0 ? ResetCreditCheck.autoRedeems(credits) : []
+        for (id, pending) in autoRedeems where pending.account == account && !plans.contains(pending.plan) {
+            pending.task.cancel()
+            autoRedeems[id] = nil
+        }
+        for plan in plans where autoRedeems[plan.creditID] == nil && !autoRedeemed.contains(plan.creditID) {
+            let task = Task { [weak self] in
+                let early = plan.fireAt.addingTimeInterval(-Self.redeemAwakeLead)
+                try? await Task.sleep(for: .seconds(max(0, early.timeIntervalSinceNow)))
+                guard !Task.isCancelled else { return }
+                let activity = ProcessInfo.processInfo.beginActivity(
+                    options: .userInitiated, reason: "Using a Codex reset before it expires")
+                defer { ProcessInfo.processInfo.endActivity(activity) }
+                try? await Task.sleep(for: .seconds(max(0, plan.fireAt.timeIntervalSinceNow)))
+                guard !Task.isCancelled else { return }
+                await self?.autoRedeem(plan, account: account)
+            }
+            autoRedeems[plan.creditID] = PendingRedeem(account: account, plan: plan, task: task)
+        }
+    }
+
+    /// After the switch changes: off drops everything lined up, on takes up
+    /// the reading already in.
+    func syncAutoRedeems() {
+        guard experience.resetCreditAutoRedeem else {
+            for pending in autoRedeems.values { pending.task.cancel() }
+            autoRedeems = [:]
+            return
+        }
+        if let snapshot = reported[.codex] { scheduleAutoRedeems(snapshot) }
+    }
+
+    private func autoRedeem(_ plan: ResetAutoRedeem, account: String) async {
+        // Out of the list first: a reading that comes in now must not cancel
+        // a request on its way.
+        autoRedeems[plan.creditID] = nil
+        guard experience.resetCreditAutoRedeem, isEnabled(.codex),
+              autoRedeemed.insert(plan.creditID).inserted
+        else { return }
+        let outcome = await CodexResetRedeemer.redeem(
+            creditID: plan.creditID, expiresAt: plan.expiresAt,
+            credentials: {
+                let file = try await CodexAccountVault.shared.credentials(for: account)
+                return (file.accessToken, file.accountID)
+            },
+            isWanted: { @MainActor [weak self] in
+                self?.experience.resetCreditAutoRedeem == true && self?.isEnabled(.codex) == true
+            })
+        guard let outcome else { return }
+        refresh(.codex)
+        notifyAutoRedeem(plan, outcome)
+    }
+
+    private func notifyAutoRedeem(_ plan: ResetAutoRedeem, _ outcome: CodexResetRedeemer.Outcome) {
+        guard notificationsReady, notificationsAvailable, !isPrivacyMasked else { return }
+        let content = UNMutableNotificationContent()
+        content.subtitle = ProviderID.codex.displayName
+        content.body = plan.title ?? L10n.t("Full reset", "完整重置")
+        switch outcome {
+        case .reset:
+            content.title = L10n.t("Reset used before it expired", "已在到期前自动使用限额重置")
+        case .nothingToReset:
+            content.title = L10n.t("Nothing to reset, so it was not used", "当前用量不需要重置，没有使用")
+        case .failed:
+            content.title = L10n.t("The reset could not be used before it expired", "限额重置没能在到期前自动使用")
+        // Spent by hand, most likely, which needs no telling.
+        case .unavailable:
+            return
+        }
+        content.threadIdentifier = "bar.quota.reset-credit"
+        UNUserNotificationCenter.current().add(UNNotificationRequest(
+            identifier: "bar.quota.reset-credit.codex|redeemed|\(plan.creditID)", content: content, trigger: nil))
     }
 }

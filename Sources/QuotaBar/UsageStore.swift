@@ -187,6 +187,10 @@ final class UsageStore: ObservableObject {
     var announcedResets: [String: Date] = [:]
     /// The read queued for just after the next window resets.
     var resetCheckTask: Task<Void, Never>?
+    /// Codex resets waiting to be spent before they run out, by credit id.
+    var autoRedeems: [String: PendingRedeem] = [:]
+    /// Those already tried, by credit id: each is tried once.
+    var autoRedeemed: Set<String> = []
     /// Extra reads spent on a reset the provider has not rolled over yet.
     var resetRetries: [String: Int] = [:]
     /// The surfaces that play the reset moment, with the glyph's reading from

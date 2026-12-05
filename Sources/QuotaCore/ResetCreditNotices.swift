@@ -91,13 +91,23 @@ extension UsageSnapshot {
     }
 }
 
-/// A reminder set for the last hour before a deadline. The reading that
+/// A reminder set for shortly before a deadline. The reading that
 /// would say it may come up to an hour late, so it is handed to the system
 /// ahead of time and taken back once a reading no longer lists the credit.
 public struct ResetCreditLastCall: Equatable, Sendable {
     public var deadline: GivenDeadline
+    /// How long before the deadline it comes.
+    public var lead: TimeInterval
     public var fireAt: Date
     public var key: String
+}
+
+/// A reset to spend on its own just before it runs out.
+public struct ResetAutoRedeem: Equatable, Sendable {
+    public var creditID: String
+    public var title: String?
+    public var expiresAt: Date
+    public var fireAt: Date
 }
 
 public enum ResetCreditCheck {
@@ -105,6 +115,10 @@ public enum ResetCreditCheck {
     public static let expiryLead: TimeInterval = 24 * 3600
     /// How long before a deadline the last call comes, when it is wanted.
     public static let lastCallLead: TimeInterval = 3600
+    /// The final reminders before an early reset runs out.
+    public static let finalCallLeads: [TimeInterval] = [30 * 60, 5 * 60]
+    /// How long before its deadline a reset is spent, when that is wanted.
+    public static let autoRedeemLead: TimeInterval = 2 * 60
 
     /// The notices a new reading brings.
     ///
@@ -153,15 +167,42 @@ public enum ResetCreditCheck {
         return out
     }
 
-    /// The last calls a reading backs: one an hour before each deadline that
-    /// falls within the day, while that hour is still ahead. A deadline first
-    /// seen inside its last hour has had the day's reminder just now.
-    public static func lastCalls(provider: ProviderID, snapshot: UsageSnapshot, now: Date = .now) -> [ResetCreditLastCall] {
+    /// The last calls a reading backs, for each deadline that falls within
+    /// the day: one an hour before it, and for early resets the final ones,
+    /// each while its moment is still ahead. A deadline first seen inside its
+    /// last hour has had the day's reminder just now.
+    public static func lastCalls(
+        provider: ProviderID,
+        snapshot: UsageSnapshot,
+        lastHour: Bool = true,
+        final: Bool = false,
+        now: Date = .now) -> [ResetCreditLastCall]
+    {
         let prefix = lastCallPrefix(provider: provider, account: snapshot.account)
-        return snapshot.givenDeadlines(now: now).compactMap { deadline in
-            let fireAt = deadline.expiresAt.addingTimeInterval(-lastCallLead)
-            guard fireAt > now, deadline.expiresAt.timeIntervalSince(now) <= expiryLead else { return nil }
-            return ResetCreditLastCall(deadline: deadline, fireAt: fireAt, key: prefix + deadline.tag)
+        return snapshot.givenDeadlines(now: now).flatMap { deadline -> [ResetCreditLastCall] in
+            guard deadline.expiresAt.timeIntervalSince(now) <= expiryLead else { return [] }
+            var leads = lastHour ? [lastCallLead] : []
+            if final, case .reset = deadline.item { leads += finalCallLeads }
+            return leads.compactMap { lead in
+                let fireAt = deadline.expiresAt.addingTimeInterval(-lead)
+                guard fireAt > now else { return nil }
+                let suffix = lead == lastCallLead ? "" : "|\(Int(lead / 60))"
+                return ResetCreditLastCall(deadline: deadline, lead: lead, fireAt: fireAt, key: prefix + deadline.tag + suffix)
+            }
+        }
+    }
+
+    /// The resets to spend before they run out, those due within the day.
+    /// Only one the service names by id: without it the service would pick
+    /// which reset to spend.
+    public static func autoRedeems(_ credits: ResetCredits, now: Date = .now) -> [ResetAutoRedeem] {
+        credits.credits.compactMap { credit in
+            guard let id = credit.id, !id.isEmpty, let expiresAt = credit.expiresAt,
+                  expiresAt > now, expiresAt.timeIntervalSince(now) <= expiryLead
+            else { return nil }
+            return ResetAutoRedeem(
+                creditID: id, title: credit.title, expiresAt: expiresAt,
+                fireAt: expiresAt.addingTimeInterval(-autoRedeemLead))
         }
     }
 

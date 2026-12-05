@@ -54,12 +54,18 @@ final class ResetCreditNoticeTests: XCTestCase {
         var prefs = ExperiencePrefs()
         XCTAssertTrue(prefs.resetCreditNotify, "on unless turned off")
         XCTAssertFalse(prefs.resetCreditLastCall, "the last-hour reminder is asked for")
+        XCTAssertTrue(prefs.resetCreditFinalCalls)
+        XCTAssertFalse(prefs.resetCreditAutoRedeem, "spending a reset is asked for")
+        prefs.resetCreditFinalCalls = false
+        prefs.resetCreditAutoRedeem = true
         prefs.resetCreditNotify = false
         prefs.resetCreditLastCall = true
         prefs.resetCreditNotified = ["codex|expiring|soon"]
         let back = try JSONDecoder().decode(ExperiencePrefs.self, from: JSONEncoder().encode(prefs))
         XCTAssertFalse(back.resetCreditNotify)
         XCTAssertTrue(back.resetCreditLastCall)
+        XCTAssertFalse(back.resetCreditFinalCalls)
+        XCTAssertTrue(back.resetCreditAutoRedeem)
         XCTAssertEqual(back.resetCreditNotified, ["codex|expiring|soon"])
     }
 
@@ -143,6 +149,43 @@ final class ResetCreditNoticeTests: XCTestCase {
         XCTAssertTrue(calls.allSatisfy { $0.key.hasPrefix(prefix) })
         XCTAssertEqual(calls.first?.key, prefix + "soon")
         XCTAssertNotEqual(prefix, ResetCreditCheck.lastCallPrefix(provider: .codex, account: "other@example.com"))
+    }
+
+    /// Thirty and five minutes before, for resets and not for balances, each
+    /// under its own key; one whose moment has passed is left out.
+    func testFinalCallsComeThirtyAndFiveMinutesBefore() {
+        let snapshot = UsageSnapshot(
+            account: "you@example.com",
+            windows: [creditRow(expiresIn: 2 * 3600)],
+            resetCredits: ResetCredits(available: 2, credits: [
+                ResetCredit(id: "near", expiresAt: now.addingTimeInterval(10 * 60)),
+                ResetCredit(id: "soon", expiresAt: now.addingTimeInterval(3 * 3600)),
+            ]))
+        let calls = ResetCreditCheck.lastCalls(provider: .codex, snapshot: snapshot, lastHour: false, final: true, now: now)
+        XCTAssertEqual(calls.map(\.fireAt), [
+            now.addingTimeInterval(5 * 60), now.addingTimeInterval(150 * 60), now.addingTimeInterval(175 * 60),
+        ])
+        XCTAssertEqual(calls.map { Int($0.lead / 60) }, [5, 30, 5])
+        let prefix = ResetCreditCheck.lastCallPrefix(provider: .codex, account: "you@example.com")
+        XCTAssertEqual(calls.map(\.key), [prefix + "near|5", prefix + "soon|30", prefix + "soon|5"])
+        XCTAssertEqual(ResetCreditCheck.lastCalls(
+            provider: .codex, snapshot: snapshot, lastHour: true, final: true, now: now).count, 5)
+        XCTAssertTrue(ResetCreditCheck.lastCalls(
+            provider: .codex, snapshot: snapshot, lastHour: false, final: false, now: now).isEmpty)
+    }
+
+    /// Two minutes before, and only a reset with both an id and a deadline
+    /// within the day.
+    func testAutoRedeemsTakeOnlyNamedResetsDueWithinTheDay() {
+        let plans = ResetCreditCheck.autoRedeems(ResetCredits(available: 5, credits: [
+            ResetCredit(id: "passed", expiresAt: now.addingTimeInterval(-1)),
+            ResetCredit(id: "soon", expiresAt: now.addingTimeInterval(3600)),
+            ResetCredit(expiresAt: now.addingTimeInterval(3600)),
+            ResetCredit(id: "later", expiresAt: now.addingTimeInterval(2 * 86_400)),
+            ResetCredit(id: "never"),
+        ]), now: now)
+        XCTAssertEqual(plans.map(\.creditID), ["soon"])
+        XCTAssertEqual(plans.first?.fireAt, now.addingTimeInterval(3600 - 120))
     }
 
     func testTheBadgeSaysWholeHoursThenMinutes() {

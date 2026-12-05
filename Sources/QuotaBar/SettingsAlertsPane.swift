@@ -119,7 +119,24 @@ struct AlertsPane: View {
                             store.syncResetCreditLastCalls()
                         })
                 }
+                SettingToggle(
+                    L10n.t("Remind 30 and 5 minutes before a reset expires", "重置到期前 30 分钟和 5 分钟提醒"),
+                    isOn: Binding(
+                        get: { store.experience.resetCreditFinalCalls },
+                        set: { value in
+                            store.updateExperience { $0.resetCreditFinalCalls = value }
+                            store.syncResetCreditLastCalls()
+                        }))
             }
+            SettingToggle(
+                L10n.t("Use Codex resets 2 minutes before they expire", "Codex 重置到期前 2 分钟自动使用"),
+                isOn: Binding(
+                    get: { store.experience.resetCreditAutoRedeem },
+                    set: { value in
+                        store.updateExperience { $0.resetCreditAutoRedeem = value }
+                        store.syncAutoRedeems()
+                        store.syncResetCreditLastCalls()
+                    }))
         }
 
         SettingsCard(
