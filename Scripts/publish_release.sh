@@ -22,7 +22,7 @@ cd "$(dirname "$0")/.."
 
 REPO="${REPO:-QuotaBar/QuotaBar}"
 TAP="${TAP:-gentpan/homebrew-tap}"
-HOST="${SITE_HOST:-root@40.160.254.188}"
+HOST="${SITE_HOST:-root@198.44.36.82}"
 KEY="${SITE_KEY:-$HOME/.ssh/gentpan.pem}"
 ROOT="${SITE_ROOT:-/var/www/quota.bar}"
 DIST="${DIST:-dist}"
