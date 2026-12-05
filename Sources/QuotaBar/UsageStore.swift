@@ -1197,8 +1197,14 @@ final class UsageStore: ObservableObject {
         self.archive = archive
         projectArchive = UsageArchiveStore.shared.projects.current
         guard archive.fullScanDone else { return }
-        cost = archive.costSummary()
-        ledger = archive.ledger()
+        recountSpend()
+    }
+
+    /// Totals from the archive, leaving out the CLIs turned off in settings.
+    func recountSpend() {
+        let excluded = experience.excludedSpendSources
+        cost = archive.costSummary(excluding: excluded)
+        ledger = archive.ledger(excluding: excluded)
         evaluateSpendNotices()
     }
 

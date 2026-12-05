@@ -25,6 +25,7 @@ extension UsageStore {
             Task { await CurrencyRates.shared.refreshIfNeeded(); self.objectWillChange.send() }
         }
         if next.tokenCounting != before.tokenCounting { tick &+= 1 }
+        if next.spendExcluded != before.spendExcluded, archive.fullScanDone { recountSpend() }
         if next.hiddenWindows != before.hiddenWindows { reapplyHiddenWindows() }
         if next.iCloudSync != before.iCloudSync { cloudSync.setEnabled(next.iCloudSync) }
         experienceRevision &+= 1

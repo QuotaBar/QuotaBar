@@ -275,7 +275,7 @@ extension UsageArchive {
     /// The year-to-date ledger behind the usage pane, the card's back and the
     /// island's usage page — built from the archive in memory, so it is there
     /// the moment any of them opens, instead of after a scan of the logs.
-    public func ledger(now: Date = Date(), calendar: Calendar = .current) -> UsageLedger {
+    public func ledger(excluding: Set<CostSource> = [], now: Date = Date(), calendar: Calendar = .current) -> UsageLedger {
         let year = calendar.component(.year, from: now)
         guard let yearStart = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
               let yearEnd = calendar.date(byAdding: .year, value: 1, to: yearStart)
@@ -286,7 +286,7 @@ extension UsageArchive {
         while cursor < yearEnd {
             var day = UsageDay(day: cursor)
             for (raw, models) in days[Self.dayKey(cursor)] ?? [:] {
-                guard let source = CostSource(rawValue: raw) else { continue }
+                guard let source = CostSource(rawValue: raw), !excluding.contains(source) else { continue }
                 for (model, entry) in models {
                     day.bySource[source, default: 0] += entry.allTokens
                     day.byModel[model, default: 0] += entry.allTokens
@@ -312,7 +312,7 @@ extension UsageArchive {
 
     /// Today, yesterday and the trailing window, by CLI and by model — the
     /// spend card's figures — from the archive in memory.
-    public func costSummary(lookbackDays: Int = 31, now: Date = Date(), calendar: Calendar = .current) -> CostSummary {
+    public func costSummary(lookbackDays: Int = 31, excluding: Set<CostSource> = [], now: Date = Date(), calendar: Calendar = .current) -> CostSummary {
         let today = calendar.startOfDay(for: now)
         guard let windowStart = calendar.date(byAdding: .day, value: -(lookbackDays - 1), to: today),
               let yesterday = calendar.date(byAdding: .day, value: -1, to: today)
@@ -326,7 +326,7 @@ extension UsageArchive {
         while cursor <= today {
             var bucket = DailyCost(day: cursor)
             for (raw, models) in days[Self.dayKey(cursor)] ?? [:] {
-                guard let source = CostSource(rawValue: raw) else { continue }
+                guard let source = CostSource(rawValue: raw), !excluding.contains(source) else { continue }
                 for (model, entry) in models {
                     let tokens = entry.allTokens
                     let billable = entry.billableTokens

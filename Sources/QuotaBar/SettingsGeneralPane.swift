@@ -51,6 +51,18 @@ struct GeneralPane: View {
                     selection: store.experience.tokenCounting,
                     onSelect: { value in store.updateExperience { $0.tokenCounting = value } })
             }
+            ForEach(CostSource.allCases, id: \.self) { source in
+                SettingToggle(
+                    L10n.t("Count \(source.displayName)", "统计 \(source.displayName)"),
+                    isOn: Binding(
+                        get: { !store.experience.spendExcluded.contains(source.rawValue) },
+                        set: { on in
+                            store.updateExperience { prefs in
+                                prefs.spendExcluded.removeAll { $0 == source.rawValue }
+                                if !on { prefs.spendExcluded.append(source.rawValue) }
+                            }
+                        }))
+            }
         }
 
         SettingsCard(L10n.t("Privacy", "隐私")) {

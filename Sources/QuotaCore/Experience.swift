@@ -248,6 +248,11 @@ public struct Hotkey: Codable, Equatable, Sendable {
 /// field decodes on its own, like the rest of the file: one value this build
 /// does not recognise must not reset the others.
 public struct ExperiencePrefs: Codable, Equatable, Sendable {
+    /// The CLIs whose logs count towards spend and tokens.
+    public var excludedSpendSources: Set<CostSource> {
+        Set(spendExcluded.compactMap(CostSource.init(rawValue:)))
+    }
+
     // Figures
     public var resetTimeFormat: ResetTimeFormat = .countdown
     public var clockStyle: ClockStyle = .automatic
@@ -262,6 +267,9 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     // Menu panel
     public var panelDensity: PanelDensity = .regular
     public var showSpendCard: Bool = true
+    /// CLIs left out of every spend and token total, by `CostSource` raw
+    /// value. Stored as the ones turned off so a newly read CLI counts.
+    public var spendExcluded: [String] = []
     /// openusage's Increase Transparency: the panel lets the desktop through.
     public var panelTranslucent: Bool = false
     public var spendMetric: SpendMetric = .cost
@@ -396,7 +404,7 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case resetTimeFormat, clockStyle, alwaysShowPace, urgencyStyle, tokenCounting, currency
-        case panelDensity, showSpendCard, panelTranslucent, spendMetric, expandedCards, welcomeDismissed, providersDetected
+        case panelDensity, showSpendCard, spendExcluded, panelTranslucent, spendMetric, expandedCards, welcomeDismissed, providersDetected
         case reduceMotion, islandGlow, islandSweepAlways, islandAutoPeek, islandOpensOnHover, islandIconsOnly, islandWidePanel, islandChart, widgetSortsByUrgency
         case deskCards, deskCardsMigrated
         case hideWhenSharing, hotkey, paceAlerts, localAPI, iCloudSync, proxy, betaUpdates
@@ -428,6 +436,7 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
         currency = code.count == 3 && code.allSatisfy(\.isLetter) ? code : d.currency
         panelDensity = choice(.panelDensity, d.panelDensity)
         showSpendCard = value(.showSpendCard, d.showSpendCard)
+        spendExcluded = value(.spendExcluded, d.spendExcluded)
         panelTranslucent = value(.panelTranslucent, d.panelTranslucent)
         spendMetric = choice(.spendMetric, d.spendMetric)
         expandedCards = value(.expandedCards, d.expandedCards)

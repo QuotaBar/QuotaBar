@@ -262,6 +262,29 @@ final class CostEstimatorTests: XCTestCase {
 
     // MARK: Archive-derived figures
 
+    /// A CLI turned off in settings drops out of every total, the days and
+    /// the year included, while the others stay as they were.
+    func testExcludedSourceLeavesTheTotals() throws {
+        let todayStamp = iso(localDayStart.addingTimeInterval(3600))
+        try writeClaude("a.jsonl", lines: [
+            claudeLine(messageID: "m1", requestID: "r1", timestamp: todayStamp, input: 1_000, output: 20_000),
+        ])
+        try writeCodex("rollout-1.jsonl", lines: [
+            codexLine(timestamp: todayStamp, input: 90_000, cached: 0, output: 4_000),
+        ])
+        var archive = UsageArchive()
+        archive.merge(CostEstimator.archiveRecords(paths: paths, since: .distantPast), scannedAt: now, full: true)
+        let all = archive.costSummary(now: now)
+        let claudeOnly = archive.costSummary(excluding: [.codexCLI], now: now)
+
+        XCTAssertEqual(claudeOnly.spend(.today).bySource[.codexCLI], nil)
+        XCTAssertEqual(claudeOnly.todayUSD, all.spend(.today).bySource[.claudeCode] ?? -1, accuracy: 0.000_001)
+        XCTAssertEqual(claudeOnly.todayTokens, all.spend(.today).tokensBySource[.claudeCode])
+        XCTAssertEqual(claudeOnly.daily.map(\.tokens).reduce(0, +), claudeOnly.windowTokens)
+        XCTAssertEqual(archive.ledger(excluding: [.codexCLI], now: now).days.reduce(0) { $0 + ($1.bySource[.codexCLI] ?? 0) }, 0)
+        XCTAssertFalse(archive.costSummary(excluding: Set(CostSource.allCases), now: now).hasData)
+    }
+
     /// The app now shows spend and the year from the archive instead of
     /// rescanning the logs. On the same logs the two must agree: totals,
     /// today and yesterday, per CLI, per model, tokens with and without cache,
