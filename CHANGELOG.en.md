@@ -9,7 +9,11 @@ Server moves, the website, and build or release scripts don't change the app its
 
 #### Added
 
-- "Print receipt" at the top right of the spend card: today's or yesterday's spend as a till receipt, with tokens and dollars by CLI and model, the totals, and where each provider's limit stands, fed out of the printer a line at a time; copy it as an image or save it as a PNG.
+- "Print receipt" at the top right of the spend card: today's, yesterday's or the last 30 days' spend as a till receipt, itemizing every model under each CLI with its tokens and dollars, the totals, and every limit window of each provider, nothing folded away, fed down out of a receipt printer a line at a time, and torn off when copied, saved or shared. The QuotaBar mark heads it, each CLI and provider carries its logo in black, and model names are set in OpenMono; a nickname typed on the printer is printed as the customer. It prints on grainy thermal paper with a QR code to quota.bar at the foot. The printer can print one CLI on its own, as a market receipt or a bistro bill, or, for a single CLI, a boarding pass flying to it or a cinema ticket showing it; a red stamp across the totals is optional: picked from the figures (billion club, squeezed dry, 3 AM code, model hopper…) or chosen from titles and in-jokes such as Token Muncher, Human GPU, LGTM and You're Absolutely Right. Sharing tears the receipt off and holds it up on its own, tilting after the pointer with a foil sheen, over buttons for X, Weibo, WeChat, Telegram, AirDrop, saving and more.
+
+#### Fixed
+
+- The Antigravity card shows the Gemini weekly limit again: Google's quota summary no longer returns the Gemini group, so Gemini was down to a single 5-hour row. Without `agy` installed, the Antigravity CLI that T3 Code downloads is now read too, and a group not used yet no longer shows a reset in 1970.
 
 ### 2026-12-04
 
@@ -41,6 +45,11 @@ Server moves, the website, and build or release scripts don't change the app its
 - When Google is signed in only through T3 Code, Antigravity's sign-in is renewed once it runs out.
 
 ### 2026-11-30
+
+#### Added
+
+- Reminders 30 and 5 minutes before an early reset expires; turn them off under Alerts.
+- Alerts has a new switch, "Use Codex resets 2 minutes before they expire", off by default: while QuotaBar is running it uses the reset about to expire and tells you the result. Nothing is spent when your usage needs no reset.
 
 #### Changed
 
