@@ -57,6 +57,7 @@ cp -R Sources/QuotaBar/Resources/brands "$APP/Contents/Resources/brands"
 # Info.plist's ATSApplicationFontsPath points here; without the copy the
 # wordmark silently falls back to the system font.
 cp -R Sources/QuotaBar/Resources/fonts "$APP/Contents/Resources/fonts"
+cp -R Sources/QuotaBar/Resources/sounds "$APP/Contents/Resources/sounds"
 
 # Build AppIcon.icns from Assets/icon.png
 WORK="$(mktemp -d)"
