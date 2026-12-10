@@ -50,59 +50,36 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.8** (2026-11-29) · **13** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.8** (2026-11-29) · **26** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
-<summary><b>2026-11-30</b> · Unreleased · 3 changed · 8 fixed</summary>
-
-**Changed**
-
-- Figures on the menu cards, the desktop cards and the usage page now turn amber and red at the warning and critical lines set under Alerts, as the notch island's do, with notifications on or off.
-- Plan chips, refresh buttons and service status dots look the same on the cards, the side dock rings and the island panel; the dock's refresh button now spins during a background read too.
-- Long explanations are gone from Settings and the share page; how to sign in for profiles moved behind the "?" beside the title.
+<summary><b>2026-12-11</b> · Unreleased · 1 fixed</summary>
 
 **Fixed**
 
-- "Early resets" had two Chinese names; both now read 「限额重置次数」.
-- Keys kept under More Keys for Cline, Kilo, Trae and Zed read the account signed in on this Mac instead; a background read could undo a key switch.
-- The Claude renewal check now times out after 10 seconds, so one stuck check no longer stalls every renewal after it.
-- A trackpad's momentum no longer turns the island panel two pages.
-- A forced iPhone sync started during an upload is queued instead of dropped.
-- The local API port retries after a failed start.
-- Balance providers on the single-slot notch strip no longer show "—"; desktop card figures roll the right way in Remaining mode.
-- Chinese and other non-ASCII characters in MiniMax requests are escaped properly.
+- Kiro no longer reads as "Not configured" and asks you to sign in again after signing in to `kiro-cli` with Google or GitHub; it reads usage as it does for a Builder ID sign-in.
 
 </details>
 
 <details>
-<summary><b>2026-11-29</b> · Unreleased · 2 changed</summary>
-
-**Changed**
-
-- The notch island now rests as just the marks either side of the notch by default, sliding the percentage and reset time out while the pointer is on it; to keep the figures on show, turn off "Icons only, figures on hover" under Settings → Presentation → Notch island.
-- With marks only, the light around the outline runs only while the pointer is on the island and the figures are out, and no longer at other times; "Light always running" is unavailable in this mode.
-
-</details>
-
-<details>
-<summary><b>2026-11-29</b> · 0.6.8 · 5 added · 1 changed · 2 fixed</summary>
+<summary><b>2026-12-05</b> · Unreleased · 1 added · 1 fixed</summary>
 
 **Added**
 
-- The notch island can rest as just the marks either side of the notch, sliding the percentage and reset time out while the pointer is on it: Settings → Notch island → "Icons only, figures on hover". Figures stay on show by default.
-- The open island has a second layout, Minimal: 800pt wide, providers named either side of the notch, the two halves split by a fine line, larger tiles and figures. Switch it under Settings → Notch island → Panel; Classic stays the default.
-- Twelve more providers, each marked Experimental until a live account confirms it: Claude Platform (the Claude Console's API balance, its grants and this month's spend), OpenAI API (the organization's balance; with an Admin key, spend, requests and tokens too), Trae CN, SiliconFlow, Cline, Kilo Code, Zed, Warp, JetBrains AI, Augment, Amp and Factory Droid. Those that can read a sign-in on this Mac (Trae, Cline, Kilo, Zed, JetBrains, Augment, Amp, Droid) need nothing pasted.
-- A provider read by key or cookie can keep several keys — a company key and a personal one: add and name them under Settings → Providers → More keys. The card's arrow lists what each has left, and Use has the card read that one.
-- Four accounts or keys and more become a compact list: the one in use as before, every other one a line, the closest to its limit first, red under 10% left and amber under 50%, a star on the one with the most left; more than one with plenty left fold into a line until clicked. Codex's kept accounts do the same.
-
-**Changed**
-
-- The island opens and closes more slowly: a softer start, settled in about half a second, with the panel's content fading in once the shape is mostly open.
+- "Print receipt" at the top right of the spend card: today's, yesterday's or the last 30 days' spend as a till receipt, itemizing every model under each CLI with its tokens and dollars, the totals, and every limit window of each provider, nothing folded away, fed down out of a receipt printer a line at a time, and torn off when copied, saved or shared. The QuotaBar mark heads it, each CLI and provider carries its logo in black, and model names are set in OpenMono; a nickname typed on the printer is printed as the customer. It prints on grainy thermal paper with a QR code to quota.bar at the foot. The printer can print one CLI on its own, as a market receipt or a bistro bill, or, for a single CLI, a boarding pass flying to it or a cinema ticket showing it; a red stamp across the totals is optional: picked from the figures (billion club, squeezed dry, 3 AM code, model hopper…) or chosen from titles and in-jokes such as Token Muncher, Human GPU, LGTM and You're Absolutely Right. Sharing tears the receipt off and holds it up on its own, tilting after the pointer with a foil sheen, over buttons for X, Weibo, WeChat, Telegram, AirDrop, saving and more.
 
 **Fixed**
 
-- Reading Antigravity through the agy command line, without the app installed, waited out its whole timeout when the Mac reaches Google only through a proxy and QuotaBar was opened from the Dock. agy is now handed the proxy set in QuotaBar, or the fixed one in macOS's settings.
-- With two displays side by side, a dock on the edge where they meet opened every time the pointer crossed between them at the handle's height. On that shared edge the handle now opens only after the pointer stands still on it for 1.5 seconds, so passing through or moving across it no longer opens it, and a click on the handle opens it at once; on an outer edge it still opens at a touch.
+- The Antigravity card shows the Gemini weekly limit again: Google's quota summary no longer returns the Gemini group, so Gemini was down to a single 5-hour row. Without `agy` installed, the Antigravity CLI that T3 Code downloads is now read too, and a group not used yet no longer shows a reset in 1970.
+
+</details>
+
+<details>
+<summary><b>2026-12-04</b> · Unreleased · 1 changed</summary>
+
+**Changed**
+
+- The Nous Portal card no longer shows top-up, rollover or total usable rows when they are empty, so there is no row of $0.00.
 
 </details>
 

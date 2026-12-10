@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 @testable import QuotaCore
 
@@ -179,5 +180,36 @@ final class MoreProvidersTests: XCTestCase {
         XCTAssertThrowsError(try KiroProvider.request(profileJSON: #"{"name":"x"}"#))
         XCTAssertThrowsError(try KiroProvider.request(profileJSON: #"{"arn":"arn:aws:codewhisperer:ap-south-9:1:profile/A"}"#))
         XCTAssertThrowsError(try KiroProvider.request(profileJSON: #"{"arn":"arn:aws:iam:us-east-1:1:profile/A"}"#))
+    }
+
+    /// A Google or GitHub sign-in keeps only `kirocli:social:token` (issue #12).
+    func testKiroReadsASocialSignIn() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("data.sqlite3").path
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(path, &db), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, """
+            CREATE TABLE auth_kv (key TEXT PRIMARY KEY, value TEXT);
+            INSERT INTO auth_kv VALUES ('kirocli:social:token', '{"access_token":"social-token","provider":"Google"}');
+            INSERT INTO auth_kv VALUES ('kirocli:other', '{"access_token":"ignored"}');
+            """, nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+
+        let records = KiroProvider.tokenRecords(inFile: path)
+        XCTAssertEqual(Set(records.keys), ["kirocli:social:token"])
+        XCTAssertEqual(KiroProvider.accessToken(records), "social-token")
+    }
+
+    /// With both kept, the Builder ID token comes first; a record without an
+    /// access token is passed over.
+    func testKiroTokenOrder() {
+        let odic = #"{"access_token":"odic-token"}"#
+        let social = #"{"access_token":"social-token"}"#
+        XCTAssertEqual(KiroProvider.accessToken(["kirocli:odic:token": odic, "kirocli:social:token": social]), "odic-token")
+        XCTAssertEqual(KiroProvider.accessToken(["kirocli:odic:token": #"{"refresh_token":"r"}"#, "kirocli:social:token": social]), "social-token")
+        XCTAssertNil(KiroProvider.accessToken(["kirocli:social:token": #"{"access_token":""}"#]))
+        XCTAssertNil(KiroProvider.accessToken([:]))
     }
 }

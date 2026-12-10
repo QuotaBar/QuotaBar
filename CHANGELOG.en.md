@@ -5,6 +5,12 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ## Unreleased
 
+### 2026-12-11
+
+#### Fixed
+
+- Kiro no longer reads as "Not configured" and asks you to sign in again after signing in to `kiro-cli` with Google or GitHub; it reads usage as it does for a Builder ID sign-in.
+
 ### 2026-12-05
 
 #### Added

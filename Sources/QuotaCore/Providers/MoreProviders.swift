@@ -985,9 +985,7 @@ public struct KiroProvider: QuotaProvider {
     public func isConfigured(config: ConfigStore) -> Bool { FileManager.default.fileExists(atPath: Self.database) }
 
     public func fetch(config: ConfigStore) async throws -> UsageSnapshot {
-        guard let tokenJSON = SQLiteRead.rows(inFile: Self.database, query: "SELECT value FROM auth_kv WHERE key = 'kirocli:odic:token'").first?.first ?? nil,
-              let token = (ProviderJSON.object(Data(tokenJSON.utf8)) as? [String: Any])?["access_token"] as? String
-        else { throw ProviderError.notConfigured(hint: id.setupHint) }
+        guard let token = Self.accessToken(Self.tokenRecords()) else { throw ProviderError.notConfigured(hint: id.setupHint) }
         let profileJSON = SQLiteRead.rows(inFile: Self.database, query: "SELECT value FROM state WHERE key = 'api.codewhisperer.profile'").first?.first ?? nil
         let (url, body) = try Self.request(profileJSON: profileJSON)
         let response = try await HTTP.post(url, headers: [
@@ -996,6 +994,30 @@ public struct KiroProvider: QuotaProvider {
             "Authorization": "Bearer \(token)",
         ], jsonBody: body).requireOK()
         return try Self.parse(response.data)
+    }
+
+    /// Builder ID and IAM Identity Center sign-ins keep `kirocli:odic:token`;
+    /// Google and GitHub sign-ins keep `kirocli:social:token` instead. Both
+    /// are asked of the same endpoint (CodexBar KiroUsageLimitsAPI).
+    static let tokenKeys = ["kirocli:odic:token", "kirocli:social:token"]
+
+    static func tokenRecords(inFile path: String = database) -> [String: String] {
+        let keys = tokenKeys.map { "'\($0)'" }.joined(separator: ",")
+        var records: [String: String] = [:]
+        for row in SQLiteRead.rows(inFile: path, query: "SELECT key, value FROM auth_kv WHERE key IN (\(keys))") {
+            if row.count == 2, let key = row[0], let value = row[1] { records[key] = value }
+        }
+        return records
+    }
+
+    /// The first stored token, in `tokenKeys` order, that has an access token.
+    static func accessToken(_ records: [String: String]) -> String? {
+        for key in tokenKeys {
+            if let json = records[key],
+               let token = (ProviderJSON.object(Data(json.utf8)) as? [String: Any])?["access_token"] as? String,
+               !token.isEmpty { return token }
+        }
+        return nil
     }
 
     static let endpoints = ["us-east-1": "https://codewhisperer.us-east-1.amazonaws.com/", "eu-central-1": "https://q.eu-central-1.amazonaws.com/"]
