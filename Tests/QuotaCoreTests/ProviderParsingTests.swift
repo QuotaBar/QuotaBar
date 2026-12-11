@@ -318,6 +318,20 @@ final class ClaudeParsingTests: XCTestCase {
         XCTAssertEqual(extra.detail, "$12.50 / $50.00")
     }
 
+    /// Enterprise: no cap, so the month's spend alone, zero included.
+    func testUncappedExtraUsageShowsTheSpend() throws {
+        for (used, shown) in [(12.5, "$12.50"), (0, "$0.00")] {
+            let body = """
+            {"limits": [{"kind":"session","percent":5,"resets_at":null,"is_active":true}],
+             "extra_usage": {"is_enabled": true, "monthly_limit": null, "used_credits": \(used), "utilization": null}}
+            """
+            let snapshot = try ClaudeProvider.parse(Data(body.utf8))
+            let extra = try XCTUnwrap(snapshot.windows.first { $0.title == L10n.t("Extra usage", "额外用量") })
+            XCTAssertNil(extra.usedPercent)
+            XCTAssertEqual(extra.detail, L10n.t("\(shown) this month", "本月 \(shown)"))
+        }
+    }
+
     func testEmptyResponseIsRejected() {
         XCTAssertThrowsError(try ClaudeProvider.parse(Data("{}".utf8))) { error in
             XCTAssertEqual(error as? ProviderError, .badResponse)

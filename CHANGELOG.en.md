@@ -10,6 +10,10 @@ Server moves, the website, and build or release scripts don't change the app its
 #### Fixed
 
 - Kiro no longer reads as "Not configured" and asks you to sign in again after signing in to `kiro-cli` with Google or GitHub; it reads usage as it does for a Builder ID sign-in.
+- A spent Windsurf daily or weekly quota no longer disappears: it shows 100% used and when it resets.
+- GitHub Copilot accounts on token billing no longer show premium requests as 0% used when the service reports overage alongside a full quota.
+- Claude extra usage without a cap, as on Enterprise, shows this month's spend, $0 included; it showed only its title before.
+- Volcengine Ark usage at or below 1% is no longer multiplied by 100: a five-hour window 0.45% used read as about 45% used.
 
 ### 2026-12-05
 

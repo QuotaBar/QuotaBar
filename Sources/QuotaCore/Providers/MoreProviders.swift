@@ -358,7 +358,8 @@ public struct VolcengineArkProvider: QuotaProvider {
                 let title = WindowTitle.forSeconds(seconds)
                 windows.append(UsageWindow(
                     title: product == "coding-plan" ? title : "\(name) · \(title)",
-                    usedPercent: QwenProvider.number(period["percent"]).map { min(max($0 <= 1 && $0 > 0 ? $0 * 100 : $0, 0), 100) },
+                    // Already in percentage points: 0.448829 is under half a percent (#13).
+                    usedPercent: QwenProvider.number(period["percent"]).map { min(max($0, 0), 100) },
                     resetsAt: QwenProvider.date(period["reset_at"]),
                     windowSeconds: seconds,
                     scope: product == "coding-plan" ? nil : name))
@@ -432,11 +433,19 @@ public struct CopilotProvider: QuotaProvider {
             "completions": L10n.t("Completions", "代码补全"),
         ]
         var windows: [UsageWindow] = []
+        var premiumUnreadable = false
         let snapshots = root["quota_snapshots"] as? [String: Any] ?? [:]
         for key in ["premium_interactions", "chat", "completions"] {
             guard let snapshot = snapshots[key] as? [String: Any], (snapshot["unlimited"] as? Bool) != true else { continue }
             let entitlement = QwenProvider.number(snapshot["entitlement"]) ?? 0
             let remaining = QwenProvider.number(snapshot["remaining"])
+            // Token billing can report overage while keeping a full legacy
+            // quota and no credits used: that reading says nothing true.
+            if key == "premium_interactions", root["token_based_billing"] as? Bool == true,
+               (QwenProvider.number(snapshot["overage_count"]) ?? 0) > 0,
+               (QwenProvider.number(snapshot["credits_used"]) ?? 0) == 0,
+               QwenProvider.number(snapshot["percent_remaining"]) == 100,
+               entitlement > 0, remaining == entitlement { premiumUnreadable = true; continue }
             let percentRemaining = QwenProvider.number(snapshot["percent_remaining"])
                 ?? remaining.flatMap { entitlement > 0 ? $0 / entitlement * 100 : nil }
             guard let percentRemaining, entitlement > 0 || snapshot["percent_remaining"] != nil else { continue }
@@ -458,6 +467,9 @@ public struct CopilotProvider: QuotaProvider {
             }
         }
         let sku = (root["access_type_sku"] as? String)?.lowercased() ?? ""
+        if windows.isEmpty, premiumUnreadable {
+            windows.append(UsageWindow(title: titles["premium_interactions"]!, detail: L10n.t("Usage not reported", "暂未报告用量")))
+        }
         if windows.isEmpty {
             windows.append(UsageWindow(
                 title: L10n.t("Subscription", "订阅"),
@@ -939,13 +951,14 @@ public struct WindsurfProvider: QuotaProvider {
         guard let root = ProviderJSON.object(data) as? [String: Any] else { throw ProviderError.badResponse }
         var windows: [UsageWindow] = []
         if let quota = root["quotaUsage"] as? [String: Any] {
-            if let daily = QwenProvider.number(quota["dailyRemainingPercent"]) {
-                windows.append(UsageWindow(title: L10n.t("Daily", "每日"), usedPercent: min(max(100 - daily, 0), 100),
-                                           resetsAt: QwenProvider.date(quota["dailyResetAtUnix"]), windowSeconds: 86_400))
-            }
-            if let weekly = QwenProvider.number(quota["weeklyRemainingPercent"]) {
-                windows.append(UsageWindow(title: L10n.t("Weekly", "每周"), usedPercent: min(max(100 - weekly, 0), 100),
-                                           resetsAt: QwenProvider.date(quota["weeklyResetAtUnix"]), windowSeconds: 604_800))
+            for (title, prefix, seconds) in [(L10n.t("Daily", "每日"), "daily", 86_400), (L10n.t("Weekly", "每周"), "weekly", 604_800)] {
+                // A spent window drops its zero remaining percentage (protobuf
+                // omits zeros) but keeps its reset; one with neither is absent.
+                let reset = QwenProvider.number(quota["\(prefix)ResetAtUnix"]).flatMap { $0 > 0 ? QwenProvider.date($0) : nil }
+                let remaining = QwenProvider.number(quota["\(prefix)RemainingPercent"])
+                guard remaining != nil || reset != nil else { continue }
+                windows.append(UsageWindow(title: title, usedPercent: min(max(100 - (remaining ?? 0), 0), 100),
+                                           resetsAt: reset, windowSeconds: seconds))
             }
         }
         let end = QwenProvider.date(root["endTimestamp"])

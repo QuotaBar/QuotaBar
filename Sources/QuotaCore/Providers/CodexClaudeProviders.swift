@@ -1225,8 +1225,14 @@ public struct ClaudeProvider: QuotaProvider {
     private static func extraUsageWindow(_ extra: ExtraUsage?) -> UsageWindow? {
         guard let extra, extra.isEnabled == true else { return nil }
         var detail: String?
-        if let limit = extra.monthlyLimit, limit > 0, let used = extra.usedCredits {
-            detail = "\(QuotaFormat.usd(used)) / \(QuotaFormat.usd(limit))"
+        if let used = extra.usedCredits {
+            // An uncapped plan (Enterprise) reports a null limit: the spend
+            // alone, zero included, with no denominator.
+            if let limit = extra.monthlyLimit, limit > 0 {
+                detail = "\(QuotaFormat.usd(used)) / \(QuotaFormat.usd(limit))"
+            } else {
+                detail = L10n.t("\(QuotaFormat.usd(used)) this month", "本月 \(QuotaFormat.usd(used))")
+            }
         }
         if extra.spendLimitReached == true {
             let reached = L10n.t("spend limit reached", "已达消费上限")

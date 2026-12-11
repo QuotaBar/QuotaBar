@@ -50,14 +50,18 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.8** (2026-11-29) · **26** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.8** (2026-11-29) · **30** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
-<summary><b>2026-12-11</b> · Unreleased · 1 fixed</summary>
+<summary><b>2026-12-11</b> · Unreleased · 5 fixed</summary>
 
 **Fixed**
 
 - Kiro no longer reads as "Not configured" and asks you to sign in again after signing in to `kiro-cli` with Google or GitHub; it reads usage as it does for a Builder ID sign-in.
+- A spent Windsurf daily or weekly quota no longer disappears: it shows 100% used and when it resets.
+- GitHub Copilot accounts on token billing no longer show premium requests as 0% used when the service reports overage alongside a full quota.
+- Claude extra usage without a cap, as on Enterprise, shows this month's spend, $0 included; it showed only its title before.
+- Volcengine Ark usage at or below 1% is no longer multiplied by 100: a five-hour window 0.45% used read as about 45% used.
 
 </details>
 

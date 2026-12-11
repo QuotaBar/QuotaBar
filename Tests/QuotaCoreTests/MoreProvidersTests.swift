@@ -53,6 +53,14 @@ final class MoreProvidersTests: XCTestCase {
         XCTAssertNotNil(snapshot.windows.first?.resetsAt)
     }
 
+    /// arkcli reports percentage points, at or below 1% too (#13).
+    func testArkcliSmallPercentagesAreNotScaled() throws {
+        let data = json(#"{"viewer":{"auth_method":"sso"},"items":[{"product":"coding-plan","subscribed":true,"periods":[{"label":"five_hour","percent":0.448829},{"label":"weekly","percent":1},{"label":"monthly","percent":1.5},{"label":"weekly","percent":120}]}]}"#)
+        let used = try VolcengineArkProvider.parse(data).windows.map { $0.usedPercent ?? -1 }
+        XCTAssertEqual(used[0], 0.448829, accuracy: 0.000001)
+        XCTAssertEqual(Array(used.dropFirst()), [1, 1.5, 100])
+    }
+
     func testArkcliWithoutASessionIsUnauthorized() {
         XCTAssertThrowsError(try VolcengineArkProvider.parse(json(#"{"viewer":{"auth_method":"none"},"items":[]}"#)))
     }
@@ -96,6 +104,19 @@ final class MoreProvidersTests: XCTestCase {
     func testCopilotEndedSubscription() throws {
         let snapshot = try CopilotProvider.parse(json(#"{"login":"gentpan","copilot_plan":"individual","access_type_sku":"subscription_ended","chat_enabled":false}"#))
         XCTAssertEqual(snapshot.windows.first?.detail, L10n.t("Subscription ended", "订阅已结束"))
+    }
+
+    /// Token billing with overage but a full quota and no credits used: no
+    /// premium row, and never "unlimited".
+    func testCopilotTokenBillingContradictionIsNotZeroUsage() throws {
+        let contradictory = #""premium_interactions":{"entitlement":300,"remaining":300,"percent_remaining":100,"credits_used":0,"overage_count":12,"unlimited":false}"#
+        let withChat = try CopilotProvider.parse(json(#"{"token_based_billing":true,"quota_snapshots":{\#(contradictory),"chat":{"entitlement":50,"remaining":40,"percent_remaining":80,"unlimited":false}}}"#))
+        XCTAssertEqual(withChat.windows.map(\.title), [L10n.t("Chat", "聊天")])
+        let alone = try CopilotProvider.parse(json(#"{"token_based_billing":true,"quota_snapshots":{\#(contradictory)}}"#))
+        XCTAssertEqual(alone.windows.map(\.detail), [L10n.t("Usage not reported", "暂未报告用量")])
+        // Without token billing the same row reads as before.
+        let legacy = try CopilotProvider.parse(json(#"{"quota_snapshots":{\#(contradictory)}}"#))
+        XCTAssertEqual(legacy.windows.map(\.usedPercent), [0])
     }
 
     func testCopilotFreePlan() throws {
@@ -157,6 +178,15 @@ final class MoreProvidersTests: XCTestCase {
         let snapshot = try WindsurfProvider.parse(json(#"{"planName":"Pro","endTimestamp":1800000000000,"usage":{"messages":500,"usedMessages":125},"quotaUsage":{"dailyRemainingPercent":80,"weeklyRemainingPercent":55,"weeklyResetAtUnix":1800000000}}"#))
         XCTAssertEqual(snapshot.planName, "Pro")
         XCTAssertEqual(snapshot.windows.map(\.usedPercent), [20, 45, 25])
+    }
+
+    /// A spent window loses its zero remaining percentage but keeps its reset.
+    func testWindsurfSpentWindowKeepsItsReset() throws {
+        let snapshot = try WindsurfProvider.parse(json(#"{"quotaUsage":{"dailyResetAtUnix":1800000000,"weeklyRemainingPercent":40,"weeklyResetAtUnix":0}}"#))
+        XCTAssertEqual(snapshot.windows.map(\.usedPercent), [100, 60])
+        XCTAssertEqual(snapshot.windows.map(\.resetsAt), [Date(timeIntervalSince1970: 1_800_000_000), nil])
+        // Neither field: no window.
+        XCTAssertThrowsError(try WindsurfProvider.parse(json(#"{"quotaUsage":{"weeklyResetAtUnix":0}}"#)))
     }
 
     func testKiroCredits() throws {
