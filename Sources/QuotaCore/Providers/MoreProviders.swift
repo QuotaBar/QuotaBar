@@ -334,6 +334,7 @@ public struct VolcengineArkProvider: QuotaProvider {
         return try Self.parse(result.output)
     }
 
+    /// Reads Ark plan windows. Each percent value is already on a 0–100 scale.
     public static func parse(_ data: Data) throws -> UsageSnapshot {
         guard let root = ProviderJSON.object(data) as? [String: Any] else { throw ProviderError.badResponse }
         if let method = (root["viewer"] as? [String: Any])?["auth_method"] as? String, method.lowercased() == "none" {
@@ -358,7 +359,7 @@ public struct VolcengineArkProvider: QuotaProvider {
                 let title = WindowTitle.forSeconds(seconds)
                 windows.append(UsageWindow(
                     title: product == "coding-plan" ? title : "\(name) · \(title)",
-                    usedPercent: QwenProvider.number(period["percent"]).map { min(max($0 <= 1 && $0 > 0 ? $0 * 100 : $0, 0), 100) },
+                    usedPercent: QwenProvider.number(period["percent"]).map { min(max($0, 0), 100) },
                     resetsAt: QwenProvider.date(period["reset_at"]),
                     windowSeconds: seconds,
                     scope: product == "coding-plan" ? nil : name))

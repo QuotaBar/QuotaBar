@@ -44,12 +44,13 @@ final class MoreProvidersTests: XCTestCase {
         XCTAssertEqual(QwenProvider.secToken(inHTML: html), "abc123XYZ")
     }
 
+    /// Ark reports percentage points even when usage is at or below one percent.
     func testArkcliPlanPeriods() throws {
-        let data = json(#"{"viewer":{"auth_method":"sso"},"items":[{"product":"coding-plan","subscribed":true,"periods":[{"label":"five_hour","percent":25,"reset_at":"2026-09-13T10:00:00Z"},{"label":"weekly","percent":40}]},{"product":"agent-plan","subscribed":false,"periods":[]}]}"#)
+        let data = json(#"{"viewer":{"auth_method":"sso"},"items":[{"product":"coding-plan","subscribed":true,"periods":[{"label":"five_hour","percent":0.448829,"reset_at":"2026-09-13T10:00:00Z"},{"label":"weekly","percent":1},{"label":"monthly","percent":23.25}]},{"product":"agent-plan","subscribed":false,"periods":[]}]}"#)
         let snapshot = try VolcengineArkProvider.parse(data)
         XCTAssertEqual(snapshot.planName, "Coding Plan")
-        XCTAssertEqual(snapshot.windows.map(\.usedPercent), [25, 40])
-        XCTAssertEqual(snapshot.windows.map(\.windowSeconds), [18_000, 604_800])
+        XCTAssertEqual(snapshot.windows.map(\.usedPercent), [0.448829, 1, 23.25])
+        XCTAssertEqual(snapshot.windows.map(\.windowSeconds), [18_000, 604_800, 2_592_000])
         XCTAssertNotNil(snapshot.windows.first?.resetsAt)
     }
 
