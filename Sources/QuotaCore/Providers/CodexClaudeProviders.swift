@@ -554,6 +554,20 @@ public struct ClaudeProvider: QuotaProvider {
         }
     }
 
+    /// Whether a web sign-in would answer were one found.
+    static func couldUseWeb(_ config: ConfigStore) -> Bool {
+        config.experience.claudeItem == LocalCredentials.claudeService
+            && couldUseWeb(config.experience.claudeSource, LocalCredentials.claudeCredentialState())
+    }
+
+    static func couldUseWeb(_ source: ClaudeSource, _ state: LocalCredentials.ClaudeCredentialState) -> Bool {
+        switch source {
+        case .oauth: false
+        case .web: true
+        case .auto: state == .missing || state == .signedOut
+        }
+    }
+
     /// The card reads a web sign-in whose keychain key is waiting on the
     /// owner's say-so: what the "Allow keychain access" button is shown for
     /// when Claude Code's own item is not the one asking (it is signed out, so
@@ -586,7 +600,13 @@ public struct ClaudeProvider: QuotaProvider {
             renewal = await ClaudeCodeRenewal.renewIfExpired()
         }
         guard let token = LocalCredentials.claudeOAuthToken() else {
-            throw Self.credentialError(for: LocalCredentials.claudeCredentialState())
+            let state = LocalCredentials.claudeCredentialState()
+            // Signed out is the surer thing to say than a browser that may
+            // hold no sign-in either.
+            if state == .missing, let browser = ClaudeWebSession.lockedBrowser(for: id, config: config) {
+                throw ProviderError.needsAuthorization(hint: ClaudeWebSession.lockedHint(browser))
+            }
+            throw Self.credentialError(for: state)
         }
         do {
             return try await Self.usage(token: token, plan: LocalCredentials.claudePlanName())

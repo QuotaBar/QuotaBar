@@ -348,6 +348,9 @@ private struct CredentialEditor: View {
         let what = L10n.t(
             "The API credit a Claude plan includes is kept in the Claude Console; QuotaBar reads it with a browser's platform.claude.com sign-in.",
             "Claude 订阅附送的 API 额度在 Claude Console 里，QuotaBar 用浏览器里 platform.claude.com 的登录读取。")
+        if names.isEmpty, let browser = store.lockedBrowsers[.claudePlatform] {
+            return what + " " + ClaudeWebSession.lockedHint(browser)
+        }
         if names.isEmpty {
             return what + " " + L10n.t(
                 "None found: sign in at platform.claude.com in Chrome, Edge, Brave, Arc, Firefox or Safari.",
@@ -361,7 +364,7 @@ private struct CredentialEditor: View {
 
     /// No browser here is signed in to Google yet.
     private var needsGeminiSignIn: Bool {
-        id == .geminiApp && store.isEnabled(id) && !store.isConfigured(id) && store.geminiLockedBrowser == nil
+        id == .geminiApp && store.isEnabled(id) && !store.isConfigured(id) && store.lockedBrowser(id) == nil
     }
 
     /// Saving, clearing, authorising, signing in — what is left for a line of
@@ -374,7 +377,7 @@ private struct CredentialEditor: View {
         VStack(alignment: .leading, spacing: Design.space3) {
             Divider().opacity(0.4)
 
-            if store.isEnabled(id), !store.isConfigured(id), id != .geminiApp || store.geminiLockedBrowser == nil {
+            if store.isEnabled(id), !store.isConfigured(id), store.lockedBrowser(id) == nil || (id == .claude && store.claudeSignedOut) {
                 HStack(alignment: .top, spacing: Design.space2) {
                     Circle()
                         .fill(Color(hex: "F5A524"))
@@ -460,8 +463,12 @@ private struct CredentialEditor: View {
                 }
                 SettingRow(L10n.t("API credit", "API 赠送额度"), caption: claudeConsoleCaption) {
                     HStack(spacing: Design.space2) {
-                        if store.claudeConsoleNeedsAuthorization {
-                            Button(L10n.t("Allow keychain access", "授权钥匙串访问")) { store.authorizeClaudeConsole() }
+                        // One button for the browser when the card waits on it too.
+                        if store.claudeConsoleNeedsAuthorization
+                            || (store.lockedBrowsers[.claudePlatform] != nil && store.lockedBrowser(.claude) == nil) {
+                            Button(UsageStore.authorizeTitle(locked: store.lockedBrowsers[.claudePlatform])) {
+                                store.authorizeKeychain(.claudePlatform)
+                            }
                                 .glassAction(prominent: true)
                         } else {
                             Button(L10n.t("Open the Console", "打开 Console")) {
@@ -495,8 +502,11 @@ private struct CredentialEditor: View {
                     if id == .zed, store.needsKeychainAuthorization(.zed) {
                         Text(ZedProvider.authorizationHint)
                     }
-                    if id == .geminiApp, store.needsKeychainAuthorization(.geminiApp) {
-                        Text(store.geminiLockedBrowser.map(GeminiAppProvider.lockedHint) ?? ClaudeWebSession.authorizationHint)
+                    if id == .geminiApp, store.geminiNeedsAuthorization {
+                        Text(ClaudeWebSession.authorizationHint)
+                    }
+                    if let browser = store.lockedBrowser(id) {
+                        Text(ClaudeWebSession.lockedHint(browser))
                     }
                 }
                 .font(.system(size: 11))

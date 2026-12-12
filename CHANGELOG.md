@@ -13,6 +13,7 @@
 
 #### 调整
 
+- macOS 拦住浏览器数据、读不到其中的登录时，Claude、Claude Platform 和 Gemini 应用会说明是哪个浏览器，并提供「允许读取 Chrome」按钮，打开对应的系统开关；开启后自动继续读取。之前 Claude 只显示没有找到登录。
 - Antigravity 不再使用它保存的登录令牌：Google 的条款禁止第三方软件这样做，违反可能导致 Antigravity 被停用。现在优先用官方命令 `agy usage --json` 读取，需要 Antigravity CLI 1.5.22 或更高版本；读不到时，再向正在运行的 Antigravity 应用读取。没装 CLI、应用也没打开时，卡片会提示该怎么做。用 CLI 读取时，卡片不显示套餐和账号。
 
 ### 2026-12-11

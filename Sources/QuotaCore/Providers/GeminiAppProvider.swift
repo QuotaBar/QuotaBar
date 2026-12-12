@@ -57,30 +57,10 @@ public struct GeminiAppProvider: QuotaProvider {
         }
         if refused { throw ProviderError.needsAuthorization(hint: ClaudeWebSession.authorizationHint) }
         if rejected { throw ProviderError.sessionExpired(Self.expiredHint) }
-        if let browser = Self.lockedBrowser() {
-            throw ProviderError.needsAuthorization(hint: Self.lockedHint(browser.name))
+        if let browser = ClaudeWebSession.lockedBrowser(for: id, config: config) {
+            throw ProviderError.needsAuthorization(hint: ClaudeWebSession.lockedHint(browser))
         }
         throw ProviderError.notConfigured(hint: id.setupHint)
-    }
-
-    /// The browser to ask the owner to open up: none once a sign-in is found.
-    public static func lockedBrowser() -> (name: String, path: String)? {
-        guard ClaudeWebSession.sources(.gemini).isEmpty else { return nil }
-        return ClaudeWebSession.lockedBrowsers().first
-    }
-
-    public static func lockedHint(_ browser: String) -> String {
-        L10n.t("macOS blocks reading \(browser)'s sign-in. In System Settings → Privacy & Security → Files & Folders → QuotaBar, turn on \(browser).",
-               "macOS 拦住了 \(browser) 的登录。在「系统设置 › 隐私与安全性 › 文件与文件夹 › QuotaBar」里打开 \(browser)。")
-    }
-
-    /// Asks the browsers' files again, not the minute-old answer: for the
-    /// wait while someone signs in.
-    public static func findSignInAsync() async -> Bool {
-        await Task.detached(priority: .utility) {
-            ClaudeWebSession.invalidate()
-            return !ClaudeWebSession.sources(.gemini).isEmpty
-        }.value
     }
 
     public static func needsAuthorization() -> Bool { ClaudeWebSession.needsAuthorization(.gemini) }

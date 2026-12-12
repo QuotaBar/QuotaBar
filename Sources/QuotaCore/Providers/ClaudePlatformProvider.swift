@@ -45,7 +45,12 @@ public struct ClaudePlatformProvider: QuotaProvider {
         // A kept key that is not a sign-in must not read as the browser's.
         if ConfigStore.readsKeptKey(for: id) { throw ProviderError.notConfigured(hint: id.credentialHint ?? id.setupHint) }
         let sources = ClaudeWebSession.sources(.console)
-        guard !sources.isEmpty else { throw ProviderError.notConfigured(hint: id.setupHint) }
+        guard !sources.isEmpty else {
+            if let browser = ClaudeWebSession.lockedBrowser(for: id, config: config) {
+                throw ProviderError.needsAuthorization(hint: ClaudeWebSession.lockedHint(browser))
+            }
+            throw ProviderError.notConfigured(hint: id.setupHint)
+        }
         var refused = false, rejected = false
         var failure: Error?
         for source in sources {

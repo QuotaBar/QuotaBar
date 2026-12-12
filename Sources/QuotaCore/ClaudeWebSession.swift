@@ -103,6 +103,38 @@ public enum ClaudeWebSession {
         }
     }
 
+    /// The sign-in a card reads from the browsers; nil for a card that reads none.
+    private static func site(for id: ProviderID) -> Site? {
+        switch id {
+        case .claude: .claude
+        case .claudePlatform: .console
+        case .geminiApp: .gemini
+        default: nil
+        }
+    }
+
+    /// The browser to ask the owner to open up for this card: none once a
+    /// sign-in is found elsewhere, or when the card would not use one.
+    public static func lockedBrowser(for id: ProviderID, config: ConfigStore) -> String? {
+        guard let site = site(for: id), sources(site).isEmpty else { return nil }
+        if id == .claude, !ClaudeProvider.couldUseWeb(config) { return nil }
+        return lockedBrowsers().first?.name
+    }
+
+    public static func lockedHint(_ browser: String) -> String {
+        L10n.t("macOS blocks reading \(browser)'s sign-in. In System Settings → Privacy & Security → Files & Folders → QuotaBar, turn on \(browser).",
+               "macOS 拦住了 \(browser) 的登录。在「系统设置 › 隐私与安全性 › 文件与文件夹 › QuotaBar」里打开 \(browser)。")
+    }
+
+    /// Both asked of the files again, not the minute-old answer: for a
+    /// button, and the wait that follows it.
+    public static func lookAgain(for id: ProviderID, config: ConfigStore) async -> (found: Bool, locked: String?) {
+        await Task.detached(priority: .utility) {
+            invalidate()
+            return (site(for: id).map { !sources($0).isEmpty } ?? false, lockedBrowser(for: id, config: config))
+        }.value
+    }
+
     /// Why a folder does not open; 0 when it does.
     private static func openError(_ path: String) -> Int32 {
         guard let folder = opendir(path) else { return errno }
@@ -275,7 +307,10 @@ public enum ClaudeWebSession {
 
     public static func fetch() async throws -> UsageSnapshot {
         let candidates = sources()
-        guard !candidates.isEmpty else { throw ProviderError.notConfigured(hint: noSessionHint) }
+        guard !candidates.isEmpty else {
+            if let browser = lockedBrowsers().first { throw ProviderError.needsAuthorization(hint: lockedHint(browser.name)) }
+            throw ProviderError.notConfigured(hint: noSessionHint)
+        }
         var refused = false, rejected = false
         var failure: Error?
         for source in candidates {

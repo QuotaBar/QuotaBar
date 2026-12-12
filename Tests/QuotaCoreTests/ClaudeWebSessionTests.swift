@@ -121,4 +121,15 @@ final class ClaudeWebSessionTests: XCTestCase {
         XCTAssertNil(LocalCredentials.claudeConfigIdentity(service: "Claude Code-credentials-00000000", home: home))
         XCTAssertNil(LocalCredentials.claudeConfigDir(service: "Claude Code-credentials", home: home))
     }
+
+    /// The browser's switch is only worth asking for when its sign-in would
+    /// be read: never over a Claude Code sign-in that answers.
+    func testABrowserIsOnlyAskedForWhenItsSignInWouldAnswer() {
+        XCTAssertTrue(ClaudeProvider.couldUseWeb(.auto, .missing))
+        XCTAssertTrue(ClaudeProvider.couldUseWeb(.auto, .signedOut))
+        XCTAssertFalse(ClaudeProvider.couldUseWeb(.auto, .available))
+        XCTAssertFalse(ClaudeProvider.couldUseWeb(.auto, .needsAuthorization))
+        XCTAssertTrue(ClaudeProvider.couldUseWeb(.web, .available))
+        XCTAssertFalse(ClaudeProvider.couldUseWeb(.oauth, .missing))
+    }
 }

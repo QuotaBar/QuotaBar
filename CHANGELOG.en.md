@@ -13,6 +13,7 @@ Server moves, the website, and build or release scripts don't change the app its
 
 #### Changed
 
+- When macOS blocks a browser's data and the sign-in in it can't be read, Claude, Claude Platform and the Gemini app name the browser and offer an "Allow reading Chrome" button that opens the system switch, then carry on once it is on. Claude only said no sign-in was found before.
 - Antigravity's saved sign-in token is no longer used: Google's terms forbid that in third-party software, and breaking them can get Antigravity access suspended. The quota now comes first from the official `agy usage --json` command, which needs Antigravity CLI 1.5.22 or later, then from the Antigravity app while it is open. With neither, the card says what to do. Read through the CLI, the card shows no plan or account.
 
 ### 2026-12-11

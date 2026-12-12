@@ -41,31 +41,43 @@ final class UsageStore: ObservableObject {
     @Published private(set) var claudeConsoleNeedsAuthorization = false
     /// The browsers' Google sign-in is sealed with a key not read yet.
     @Published private(set) var geminiNeedsAuthorization = false
-    private var geminiSignIn: Task<Void, Never>?
-    /// The browser macOS will not let this app look into.
-    @Published private(set) var geminiLockedBrowser: String?
+    private var signInWait: Task<Void, Never>?
+    /// The browser macOS will not let this app look into, for the cards
+    /// whose sign-in may be in it.
+    @Published private(set) var lockedBrowsers: [ProviderID: String] = [:]
+
+    /// The browser the button is about. Claude Code's own keychain items, when
+    /// they are waiting too, come first.
+    func lockedBrowser(_ id: ProviderID) -> String? {
+        if id == .claude, claudeNeedsAuthorization || claudeOthersNeedAuthorization { return nil }
+        if id == .claudePlatform, config.credential(for: id) != nil { return nil }
+        return lockedBrowsers[id]
+    }
 
     /// What the button that gets a sign-in read says.
     func authorizeTitle(_ id: ProviderID) -> String {
-        if id == .geminiApp, let browser = geminiLockedBrowser {
-            return L10n.t("Allow reading \(browser)", "允许读取 \(browser)")
-        }
-        return L10n.t("Allow keychain access", "授权钥匙串访问")
+        Self.authorizeTitle(locked: lockedBrowser(id))
     }
+
+    static func authorizeTitle(locked browser: String?) -> String {
+        browser.map { L10n.t("Allow reading \($0)", "允许读取 \($0)") } ?? L10n.t("Allow keychain access", "授权钥匙串访问")
+    }
+
     /// The browsers signed in to platform.claude.com.
     @Published private(set) var claudeConsoleSources: [String] = []
 
     /// The keychain button is due for this provider: Claude Code's item, or
     /// the key to Grok Bot's sign-in.
     func needsKeychainAuthorization(_ id: ProviderID) -> Bool {
-        switch id {
+        if lockedBrowser(id) != nil { return true }
+        return switch id {
         case .claude: claudeNeedsAuthorization || claudeOthersNeedAuthorization || claudeWebNeedsAuthorization
         case .grok: grokBotCredential == .needsAuthorization
         case .qoder: qoderCredential == .needsAuthorization
         case .cursor: cursorCredential == .needsAuthorization && config.credential(for: .cursor) == nil
         case .zed: zedSignInState() == .needsAuthorization && config.credential(for: .zed) == nil
         case .claudePlatform: claudeConsoleNeedsAuthorization && config.credential(for: .claudePlatform) == nil
-        case .geminiApp: geminiNeedsAuthorization || geminiLockedBrowser != nil
+        case .geminiApp: geminiNeedsAuthorization
         default: false
         }
     }
@@ -770,7 +782,7 @@ final class UsageStore: ObservableObject {
     /// Re-evaluates which providers have usable credentials.
     func refreshConfigured() {
         Task { [config] in
-            let (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, grokBot, qoder, cursor) = await Task.detached(priority: .utility) {
+            let (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, locked, grokBot, qoder, cursor) = await Task.detached(priority: .utility) {
                 let ready = Set(ProviderID.allCases.filter {
                     ProviderRegistry.make($0).isConfigured(config: config)
                 })
@@ -787,13 +799,17 @@ final class UsageStore: ObservableObject {
                 let claudeWeb = ClaudeProvider.webNeedsAuthorization(config: config)
                 let console = (names: ClaudeConsoleCredits.detectedNames, sealed: ClaudeConsoleCredits.needsAuthorization())
                 // A card that is off does not have the browser's key tried.
-                let gemini = config.isEnabled(.geminiApp)
-                    ? (sealed: GeminiAppProvider.needsAuthorization(), locked: GeminiAppProvider.lockedBrowser()?.name)
-                    : (sealed: false, locked: nil)
+                let gemini = config.isEnabled(.geminiApp) && GeminiAppProvider.needsAuthorization()
+                // The Claude page reads the Console's API credit as well.
+                var locked: [ProviderID: String] = [:]
+                for (id, card) in [(ProviderID.claude, ProviderID.claude), (.claudePlatform, .claude),
+                                   (.claudePlatform, .claudePlatform), (.geminiApp, .geminiApp)] where config.isEnabled(card) {
+                    locked[id] = ClaudeWebSession.lockedBrowser(for: id, config: config)
+                }
                 let grokBot = GrokBot.sessionState()
                 let qoder = QoderApp.sessionState()
                 let cursor = LocalCredentials.cursorSessionState()
-                return (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, grokBot, qoder, cursor)
+                return (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, locked, grokBot, qoder, cursor)
             }.value
             self.configured = ready
             self.signedInLocally = local
@@ -803,8 +819,8 @@ final class UsageStore: ObservableObject {
             self.claudeWebNeedsAuthorization = claudeWeb
             if self.claudeConsoleSources != console.names { self.claudeConsoleSources = console.names }
             self.claudeConsoleNeedsAuthorization = console.sealed
-            self.geminiNeedsAuthorization = gemini.sealed
-            self.geminiLockedBrowser = gemini.locked
+            self.geminiNeedsAuthorization = gemini
+            if self.lockedBrowsers != locked { self.lockedBrowsers = locked }
             self.grokBotCredential = grokBot
             self.qoderCredential = qoder
             self.cursorCredential = cursor
@@ -869,26 +885,46 @@ final class UsageStore: ObservableObject {
     }
 
     /// Opens Gemini in the browser, for someone not signed in there.
-    func signInToGemini() { openAndAwaitGemini("https://gemini.google.com/usage") }
+    func signInToGemini() { openAndAwait("https://gemini.google.com/usage", for: .geminiApp, unlocking: false) }
 
     /// Opens what has to be done elsewhere, then carries on by itself: the
     /// sign-in is looked for every three seconds for five minutes, and
-    /// reading it follows on from the click made here.
-    private func openAndAwaitGemini(_ url: String) {
+    /// reading it follows on from the click made here. `unlocking` waits for
+    /// macOS's switch only: once it is on, a browser without a sign-in has
+    /// nothing more to wait for.
+    private func openAndAwait(_ url: String, for id: ProviderID, unlocking: Bool) {
         NSWorkspace.shared.open(URL(string: url)!)
-        geminiSignIn?.cancel()
-        geminiSignIn = Task {
+        signInWait?.cancel()
+        signInWait = Task {
             for _ in 0..<100 {
                 try? await Task.sleep(for: .seconds(3))
-                guard !Task.isCancelled, isEnabled(.geminiApp) else { return }
-                guard await GeminiAppProvider.findSignInAsync() else { continue }
-                return authorizeKeychain(.geminiApp)
+                guard !Task.isCancelled, isEnabled(id) || (id == .claudePlatform && isEnabled(.claude)) else { return }
+                let look = await ClaudeWebSession.lookAgain(for: id, config: config)
+                if look.found { return readAuthorized(id) }
+                if unlocking, look.locked == nil {
+                    refresh(id)
+                    return refreshConfigured()
+                }
             }
         }
     }
 
     /// The same, for whichever item `needsKeychainAuthorization(id)` is about.
     func authorizeKeychain(_ id: ProviderID) {
+        let browsers = id == .geminiApp || id == .claudePlatform
+            || (id == .claude && !claudeNeedsAuthorization && !claudeOthersNeedAuthorization)
+        guard browsers else { return readAuthorized(id) }
+        Task {
+            // macOS's own switch for it: Files & Folders → QuotaBar → the
+            // browser, where CodexBar sends people too.
+            if await ClaudeWebSession.lookAgain(for: id, config: config).locked != nil {
+                return openAndAwait("x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders", for: id, unlocking: true)
+            }
+            readAuthorized(id)
+        }
+    }
+
+    private func readAuthorized(_ id: ProviderID) {
         switch id {
         case .grok:
             Task {
@@ -906,11 +942,6 @@ final class UsageStore: ObservableObject {
             authorizeClaudeConsole()
         case .geminiApp:
             Task {
-                // macOS's own switch for it: Files & Folders → QuotaBar → the
-                // browser, where CodexBar sends people too.
-                if await !GeminiAppProvider.findSignInAsync(), GeminiAppProvider.lockedBrowser() != nil {
-                    return openAndAwaitGemini("x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")
-                }
                 _ = await GeminiAppProvider.authorizeAsync()
                 refresh(.geminiApp)
                 refreshConfigured()
