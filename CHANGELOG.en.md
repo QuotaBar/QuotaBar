@@ -9,7 +9,7 @@ Server moves, the website, and build or release scripts don't change the app its
 
 #### Added
 
-- New Gemini app card: the 5-hour and weekly limits for chatting at gemini.google.com, counted apart from Antigravity's. It is read with the browser's Google sign-in, or a Cookie pasted in Settings. It is off until you turn it on in Settings › Providers, and the cookies go to gemini.google.com alone.
+- New Gemini app card: the 5-hour and weekly limits for chatting at gemini.google.com, counted apart from Antigravity's. It is off until you turn it on in Settings › Providers and allow the macOS prompt; it is then read with the browser's Google sign-in, with nothing to fill in, and the cookies go to gemini.google.com alone.
 
 #### Changed
 

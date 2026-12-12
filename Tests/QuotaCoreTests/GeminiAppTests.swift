@@ -67,12 +67,8 @@ final class GeminiAppTests: XCTestCase {
         guard case .rateLimited = error(HTTPResponse(status: 429, data: empty)) else { return XCTFail() }
     }
 
-    func testOnlyTheSignInIsTakenFromAPastedHeader() throws {
-        let session = try XCTUnwrap(GeminiAppProvider.session(pasted: "Cookie: NID=x; __Secure-1PSID=a=b; SID=c; _ga=1"))
-        XCTAssertEqual(session.header, "__Secure-1PSID=a=b; SID=c")
-        XCTAssertNil(GeminiAppProvider.session(pasted: "SID=c"))
-        XCTAssertNil(GeminiAppProvider.session(pasted: "AIzaSomething"))
-    }
+    /// The browser's sign-in is the only way in: Settings has no field to fill.
+    func testThereIsNothingToPaste() { XCTAssertNil(ProviderID.geminiApp.credentialHint) }
 
     func testTheNextAccountIsAskedAndOnlyGeminiEver() async throws {
         let refusal = denied(code: 7, at: usagePath), answer = nested
@@ -81,7 +77,7 @@ final class GeminiAppTests: XCTestCase {
         }
         var provider = GeminiAppProvider()
         provider.send = network.send
-        let session = try XCTUnwrap(GeminiAppProvider.session(pasted: "__Secure-1PSID=a"))
+        let session = ClaudeWebSession.Session(cookies: ["__Secure-1PSID": "a"], names: ClaudeWebSession.Site.gemini.wanted)
         let snapshot = try await provider.read(session)
         XCTAssertEqual(snapshot.windows.count, 2)
         XCTAssertEqual(network.requests.count, 2)

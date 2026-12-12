@@ -232,6 +232,9 @@ struct ProviderSettingsRow: View {
                 set: { on in
                     store.setEnabled(id, on)
                     if on, !store.isConfigured(id) { onEnabledUnconfigured() }
+                    // The browser's sign-in is the only way in, so turning the
+                    // card on is the click that asks macOS for it.
+                    if on, id == .geminiApp { store.authorizeKeychain(id) }
                 }))
                 .help(L10n.t("Show in the menu", "在菜单中显示"))
         }
@@ -356,10 +359,13 @@ private struct CredentialEditor: View {
             : "")
     }
 
+    /// No browser here is signed in to Google yet.
+    private var needsGeminiSignIn: Bool { id == .geminiApp && store.isEnabled(id) && !store.isConfigured(id) }
+
     /// Saving, clearing, authorising, signing in — what is left for a line of
     /// its own once the test and the console moved into the header.
     private var hasActions: Bool {
-        isManual || store.needsKeychainAuthorization(id) || BrowserLogin.supports(id)
+        isManual || store.needsKeychainAuthorization(id) || BrowserLogin.supports(id) || needsGeminiSignIn
     }
 
     var body: some View {
@@ -554,6 +560,11 @@ private struct CredentialEditor: View {
 
             if store.needsKeychainAuthorization(id) {
                 Button(L10n.t("Allow keychain access", "授权钥匙串访问")) { store.authorizeKeychain(id) }
+                    .glassAction(prominent: true)
+            }
+
+            if needsGeminiSignIn {
+                Button(L10n.t("Sign in in the browser", "浏览器登录")) { store.signInToGemini() }
                     .glassAction(prominent: true)
             }
 

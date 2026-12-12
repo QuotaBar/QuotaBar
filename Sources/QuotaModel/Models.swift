@@ -505,7 +505,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     /// nil = credentials are discovered locally (CLI login files / Keychain).
     public var credentialHint: String? {
         switch self {
-        case .codex, .claude, .antigravity:
+        case .codex, .claude, .antigravity, .geminiApp:
             return nil
         case .qwen:
             return L10n.t(
@@ -585,10 +585,6 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
             return L10n.t("Automatic if the Amp CLI is signed in. Or paste an access token (ampcode.com → Settings), or a Cookie header from ampcode.com containing session; something pasted is used first.", "已登录 Amp CLI 时自动读取。或粘贴访问令牌（ampcode.com → Settings），或粘贴 ampcode.com 含 session 的 Cookie 头；粘贴的凭据优先使用。")
         case .factory:
             return L10n.t("Automatic if FACTORY_API_KEY is set in ~/.factory/.env. Or paste a Factory API key (app.factory.ai → Settings → API Keys), or a Cookie or Authorization header from app.factory.ai; something pasted is used first.", "~/.factory/.env 里设有 FACTORY_API_KEY 时自动读取。或粘贴 Factory API Key（app.factory.ai → Settings → API Keys），或 app.factory.ai 的 Cookie 头或 Authorization 头；粘贴的凭据优先使用。")
-        case .geminiApp:
-            return L10n.t(
-                "Automatic if a browser is signed in to gemini.google.com. Or paste the full Cookie header (gemini.google.com/usage → DevTools → Network → any request → Cookie); it is used first.",
-                "浏览器已登录 gemini.google.com 时自动读取。或粘贴完整的 Cookie 头（gemini.google.com/usage → 开发者工具 → 网络 → 任一请求 → Cookie），粘贴的优先使用。")
         case .nous:
             return L10n.t("Automatic if Hermes Agent is signed in to Nous Portal (`hermes auth add nous`). Or paste a Nous Portal access token; it lasts about an hour.", "已用 Hermes Agent 登录 Nous Portal（`hermes auth add nous`）时自动读取。或粘贴 Nous Portal 访问令牌，有效期约一小时。")
         case .volcengine, .windsurf, .kiro, .jetbrains:
@@ -637,7 +633,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .augment: return L10n.t("Install the Auggie CLI and run `auggie login`, or paste an app.augmentcode.com Cookie in Settings.", "安装 Auggie CLI 并运行 `auggie login` 登录，或在设置里粘贴 app.augmentcode.com 的 Cookie。")
         case .amp: return L10n.t("Install the Amp CLI and sign in, or paste an Amp access token in Settings.", "安装 Amp CLI 并登录，或在设置里粘贴 Amp 访问令牌。")
         case .factory: return L10n.t("Paste a Factory API key in Settings, or put FACTORY_API_KEY=… in ~/.factory/.env.", "在设置里粘贴 Factory API Key，或在 ~/.factory/.env 里写入 FACTORY_API_KEY=…。")
-        case .geminiApp: return L10n.t("Sign in at gemini.google.com in Chrome, Edge, Brave, Arc, Firefox or Safari, or paste its Cookie header in Settings.", "在 Chrome、Edge、Brave、Arc、Firefox 或 Safari 里登录 gemini.google.com，或在设置里粘贴它的 Cookie 头。")
+        case .geminiApp: return L10n.t("Sign in at gemini.google.com in Chrome, Edge, Brave, Arc, Firefox or Safari.", "在 Chrome、Edge、Brave、Arc、Firefox 或 Safari 里登录 gemini.google.com。")
         case .nous: return L10n.t("Sign in with Hermes Agent (`hermes auth add nous`). Its token lasts an hour; any `hermes` run renews it.", "用 Hermes Agent 登录（`hermes auth add nous`）。令牌有效期一小时，运行任意 `hermes` 命令即可续期。")
         default: return credentialHint ?? ""
         }

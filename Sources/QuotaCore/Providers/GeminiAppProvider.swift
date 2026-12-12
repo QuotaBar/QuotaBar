@@ -7,12 +7,14 @@ import QuotaModel
 /// gemini.google.com/usage. Google counts them apart from Antigravity's, and
 /// they may belong to another account, so they are a card of their own.
 ///
-/// Read with a browser's Google sign-in, or a Cookie header pasted in
-/// Settings, through the request the usage page itself makes (undocumented;
-/// its shape follows steipete/CodexBar's, MIT). A Google sign-in opens far
+/// Read with a browser's Google sign-in, through the request the usage page
+/// itself makes (undocumented; its shape follows steipete/CodexBar's, MIT).
+/// There is nothing to paste, and no sign-in window of the app's own: Google
+/// refuses its sign-in inside an embedded web view. A Google sign-in opens far
 /// more than Gemini, so: for a card that is off QuotaBar only looks whether a
-/// sign-in is there, never at it, and first launch never turns the card on; the cookies go to gemini.google.com alone, with
-/// redirects not followed; and they are held for the one request.
+/// sign-in is there, never at it, and first launch never turns the card on;
+/// the cookies go to gemini.google.com alone, with redirects not followed; and
+/// they are held for the one request.
 public struct GeminiAppProvider: QuotaProvider {
     public let id = ProviderID.geminiApp
     /// Tests answer in its place. Never one that follows redirects.
@@ -23,13 +25,10 @@ public struct GeminiAppProvider: QuotaProvider {
     public init() {}
 
     public func isConfigured(config: ConfigStore) -> Bool {
-        config.credential(for: id) != nil || !ClaudeWebSession.sources(.gemini).isEmpty
+        !ClaudeWebSession.sources(.gemini).isEmpty
     }
 
     public func sourceInfo(config: ConfigStore) -> ProviderSourceInfo? {
-        if config.credential(for: id) != nil {
-            return ProviderSourceInfo(summary: L10n.t("Cookie in Settings", "设置里的 Cookie"))
-        }
         let names = ClaudeWebSession.detectedNames(.gemini)
         guard !names.isEmpty else { return nil }
         return ProviderSourceInfo(summary: L10n.t(
@@ -38,16 +37,6 @@ public struct GeminiAppProvider: QuotaProvider {
     }
 
     public func fetch(config: ConfigStore) async throws -> UsageSnapshot {
-        if let pasted = config.credential(for: id) {
-            guard let session = Self.session(pasted: pasted) else {
-                throw ProviderError.notConfigured(hint: id.credentialHint ?? id.setupHint)
-            }
-            var snapshot = try await read(session)
-            snapshot.source = "Cookie"
-            return snapshot
-        }
-        // A kept key that is not a sign-in must not read as the browser's.
-        if ConfigStore.readsKeptKey(for: id) { throw ProviderError.notConfigured(hint: id.credentialHint ?? id.setupHint) }
         var refused = false, rejected = false
         for source in ClaudeWebSession.sources(.gemini) {
             switch ClaudeWebSession.read(source, interactive: false, site: .gemini) {
@@ -71,6 +60,15 @@ public struct GeminiAppProvider: QuotaProvider {
         throw ProviderError.notConfigured(hint: id.setupHint)
     }
 
+    /// Asks the browsers' files again, not the minute-old answer: for the
+    /// wait while someone signs in.
+    public static func findSignInAsync() async -> Bool {
+        await Task.detached(priority: .utility) {
+            ClaudeWebSession.invalidate()
+            return !ClaudeWebSession.sources(.gemini).isEmpty
+        }.value
+    }
+
     public static func needsAuthorization() -> Bool { ClaudeWebSession.needsAuthorization(.gemini) }
 
     /// The keychain dialog for the browser's cookie key. A button's, only.
@@ -82,19 +80,6 @@ public struct GeminiAppProvider: QuotaProvider {
         L10n.t(
             "The Google sign-in was not accepted. Open gemini.google.com/usage in the browser and sign in again.",
             "Google 登录没有被接受。在浏览器里打开 gemini.google.com/usage 并重新登录。")
-    }
-
-    /// A pasted `Cookie:` header or its value, cut down to the sign-in.
-    static func session(pasted: String) -> ClaudeWebSession.Session? {
-        var text = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.lowercased().hasPrefix("cookie:") { text = String(text.dropFirst(7)) }
-        var cookies: [String: String] = [:]
-        for pair in text.split(separator: ";") {
-            let parts = pair.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            if parts.count == 2, ClaudeWebSession.Site.gemini.wanted.contains(parts[0]) { cookies[parts[0]] = parts[1] }
-        }
-        guard cookies[ClaudeWebSession.Site.gemini.sessionCookie]?.isEmpty == false else { return nil }
-        return ClaudeWebSession.Session(cookies: cookies, names: ClaudeWebSession.Site.gemini.wanted)
     }
 
     // MARK: Asking

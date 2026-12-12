@@ -41,6 +41,7 @@ final class UsageStore: ObservableObject {
     @Published private(set) var claudeConsoleNeedsAuthorization = false
     /// The browsers' Google sign-in is sealed with a key not read yet.
     @Published private(set) var geminiNeedsAuthorization = false
+    private var geminiSignIn: Task<Void, Never>?
     /// The browsers signed in to platform.claude.com.
     @Published private(set) var claudeConsoleSources: [String] = []
 
@@ -54,7 +55,7 @@ final class UsageStore: ObservableObject {
         case .cursor: cursorCredential == .needsAuthorization && config.credential(for: .cursor) == nil
         case .zed: zedSignInState() == .needsAuthorization && config.credential(for: .zed) == nil
         case .claudePlatform: claudeConsoleNeedsAuthorization && config.credential(for: .claudePlatform) == nil
-        case .geminiApp: geminiNeedsAuthorization && config.credential(for: .geminiApp) == nil
+        case .geminiApp: geminiNeedsAuthorization
         default: false
         }
     }
@@ -852,6 +853,22 @@ final class UsageStore: ObservableObject {
             SnapshotCache.shared.remove(id)
         }
         refresh([id])
+    }
+
+    /// Opens Gemini in the browser for someone not signed in there, then
+    /// carries on by itself: the sign-in is looked for every three seconds for
+    /// five minutes, and reading it follows on from the click made here.
+    func signInToGemini() {
+        NSWorkspace.shared.open(URL(string: "https://gemini.google.com/usage")!)
+        geminiSignIn?.cancel()
+        geminiSignIn = Task {
+            for _ in 0..<100 {
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled, isEnabled(.geminiApp) else { return }
+                guard await GeminiAppProvider.findSignInAsync() else { continue }
+                return authorizeKeychain(.geminiApp)
+            }
+        }
     }
 
     /// The same, for whichever item `needsKeychainAuthorization(id)` is about.

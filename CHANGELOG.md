@@ -9,7 +9,7 @@
 
 #### 新增
 
-- 新增「Gemini 应用」：显示在 gemini.google.com 聊天用的 5 小时和每周额度，和 Antigravity 分开计算。用浏览器里的 Google 登录读取，也可以在设置里粘贴 Cookie。默认关闭，在设置 › 服务商里打开；Cookie 只发送给 gemini.google.com。
+- 新增「Gemini 应用」：显示在 gemini.google.com 聊天用的 5 小时和每周额度，和 Antigravity 分开计算。默认关闭；在设置 › 服务商里打开开关并同意系统授权，就会用浏览器里的 Google 登录自动读取，不用填写任何内容；Cookie 只发送给 gemini.google.com。
 
 #### 调整
 
