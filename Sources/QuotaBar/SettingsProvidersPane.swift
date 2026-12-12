@@ -360,7 +360,9 @@ private struct CredentialEditor: View {
     }
 
     /// No browser here is signed in to Google yet.
-    private var needsGeminiSignIn: Bool { id == .geminiApp && store.isEnabled(id) && !store.isConfigured(id) }
+    private var needsGeminiSignIn: Bool {
+        id == .geminiApp && store.isEnabled(id) && !store.isConfigured(id) && store.geminiLockedBrowser == nil
+    }
 
     /// Saving, clearing, authorising, signing in — what is left for a line of
     /// its own once the test and the console moved into the header.
@@ -372,7 +374,7 @@ private struct CredentialEditor: View {
         VStack(alignment: .leading, spacing: Design.space3) {
             Divider().opacity(0.4)
 
-            if store.isEnabled(id), !store.isConfigured(id) {
+            if store.isEnabled(id), !store.isConfigured(id), id != .geminiApp || store.geminiLockedBrowser == nil {
                 HStack(alignment: .top, spacing: Design.space2) {
                     Circle()
                         .fill(Color(hex: "F5A524"))
@@ -494,7 +496,7 @@ private struct CredentialEditor: View {
                         Text(ZedProvider.authorizationHint)
                     }
                     if id == .geminiApp, store.needsKeychainAuthorization(.geminiApp) {
-                        Text(ClaudeWebSession.authorizationHint)
+                        Text(store.geminiLockedBrowser.map(GeminiAppProvider.lockedHint) ?? ClaudeWebSession.authorizationHint)
                     }
                 }
                 .font(.system(size: 11))
@@ -559,7 +561,7 @@ private struct CredentialEditor: View {
             }
 
             if store.needsKeychainAuthorization(id) {
-                Button(L10n.t("Allow keychain access", "授权钥匙串访问")) { store.authorizeKeychain(id) }
+                Button(store.authorizeTitle(id)) { store.authorizeKeychain(id) }
                     .glassAction(prominent: true)
             }
 

@@ -85,6 +85,13 @@ final class GeminiAppTests: XCTestCase {
         XCTAssertTrue(network.requests[0].url.absoluteString.contains("query_signature=2%2F5lDNmBrHIZkSoin7wYb4bP%2FSTTnKMgWgTsrorauoKeg%3D&"))
     }
 
+    /// macOS refusing to open a browser's folder is not "not signed in".
+    func testABrowserMacOSKeepsShutIsNamed() {
+        let locked = ClaudeWebSession.lockedBrowsers(under: "/x") { $0.hasSuffix("Google/Chrome") ? EPERM : $0.hasSuffix("Edge") ? 0 : ENOENT }
+        XCTAssertEqual(locked.map(\.name), ["Chrome"])
+        XCTAssertEqual(locked.map(\.path), ["/x/Google/Chrome"])
+    }
+
     /// Google's other sites keep cookies of their own under google.com.
     func testOnlyGeminisAndTheSharedCookiesAreRead() {
         let site = ClaudeWebSession.Site.gemini

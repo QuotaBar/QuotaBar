@@ -87,7 +87,7 @@ struct AllowKeychainButton: View {
     let id: ProviderID
 
     var body: some View {
-        CapsuleButton(title: L10n.t("Allow keychain access", "授权钥匙串访问")) { store.authorizeKeychain(id) }
+        CapsuleButton(title: store.authorizeTitle(id)) { store.authorizeKeychain(id) }
     }
 }
 

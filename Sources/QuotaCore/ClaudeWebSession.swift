@@ -88,6 +88,28 @@ public enum ClaudeWebSession {
         ("Chromium", "Chromium", "Chromium Safe Storage"),
     ]
 
+    /// The Chromium browsers whose folder is there but macOS will not open:
+    /// it asks once whether this app may read another's data, and after a no
+    /// refuses in silence, which looks just like "not signed in". The switch
+    /// is Files & Folders → QuotaBar → the browser. A command run from a
+    /// terminal has the terminal's permission and does not see this; check
+    /// with the app opened by `open`.
+    static func lockedBrowsers(
+        under root: String = support, open: (String) -> Int32 = { openError($0) }) -> [(name: String, path: String)]
+    {
+        chromiumBrowsers.compactMap { browser in
+            let path = root + "/" + browser.folder
+            return open(path) == EPERM ? (browser.name, path) : nil
+        }
+    }
+
+    /// Why a folder does not open; 0 when it does.
+    private static func openError(_ path: String) -> Int32 {
+        guard let folder = opendir(path) else { return errno }
+        closedir(folder)
+        return 0
+    }
+
     /// Every jar on this Mac that holds a claude.ai `sessionKey`, the Claude
     /// app first. Memoized for a minute: it looks at files and databases.
     static func sources(_ site: Site = .claude) -> [Source] {
