@@ -1092,88 +1092,8 @@ public enum LocalCredentials {
             storageName: storageName)
     }
 
-    // MARK: Grok (~/.grok/auth.json written by the grok CLI)
-
-    // MARK: Antigravity
-
-    /// Antigravity's standalone OAuth token, as the app leaves it on disk.
-    public struct AntigravityToken: Sendable {
-        public let accessToken: String
-        public let expiry: Date?
-        /// What `AntigravityRenewal` renews the access token with, for
-        /// QuotaBar's own use only.
-        public var refreshToken: String? = nil
-        /// The Google account signed in (`id_token_email`), for the card.
-        public var email: String? = nil
-
-        public func isExpired(now: Date = Date()) -> Bool {
-            guard let expiry else { return false }
-            return expiry <= now
-        }
-    }
-
-    /// Antigravity's sign-in token, from wherever it was saved last.
-    ///
-    /// Two copies of `{"token": {"access_token", "expiry", "refresh_token",
-    /// ...}, "auth_method"}`: the login keychain's `gemini` / `antigravity`
-    /// item, and `~/.gemini/jetski-standalone-oauth-token`. Antigravity 2.14
-    /// writes the keychain at every sign-in and the file only sometimes, and
-    /// refreshes neither while it runs (issue #4), so whichever runs out
-    /// later is the one. Never written: once the hour is up, QuotaBar renews
-    /// a token of its own from the refresh token (`AntigravityRenewal`) and
-    /// keeps it in memory. While the app is open its language server is
-    /// asked instead; see `AntigravityLocal`.
-    public static func antigravityToken() -> AntigravityToken? {
-        antigravityTokens().first
-    }
-
-    /// Both saved copies, the one that runs out later first.
-    public static func antigravityTokens() -> [AntigravityToken] {
-        let url = home.appendingPathComponent(".gemini/jetski-standalone-oauth-token")
-        let fromFile = (try? Data(contentsOf: url))
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-            .flatMap(antigravityToken(in:))
-        let fromKeychain = antigravityKeychainSecret().flatMap(antigravityToken(keychainSecret:))
-        return [fromKeychain, fromFile].compactMap { $0 }
-            .sorted { ($0.expiry ?? .distantPast) > ($1.expiry ?? .distantPast) }
-    }
-
-    /// The keychain item is written by go-keyring, which goes through
-    /// `/usr/bin/security`; the item trusts that tool, so reading it the same
-    /// way asks nothing of the owner — measured on Antigravity 2.14.0.
-    static func antigravityKeychainSecret() -> String? {
-        guard let result = ToolRunner.run(
-            "/usr/bin/security", ["find-generic-password", "-s", "gemini", "-a", "antigravity", "-w"], timeout: 5),
-            result.status == 0
-        else { return nil }
-        let secret = String(decoding: result.output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return secret.isEmpty ? nil : secret
-    }
-
-    /// go-keyring stores `go-keyring-base64:` and the JSON in base64; an
-    /// older value may be the JSON itself.
-    static func antigravityToken(keychainSecret secret: String) -> AntigravityToken? {
-        let prefix = "go-keyring-base64:"
-        let data = secret.hasPrefix(prefix)
-            ? Data(base64Encoded: String(secret.dropFirst(prefix.count)))
-            : Data(secret.utf8)
-        guard let data, let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        return antigravityToken(in: root)
-    }
-
-    static func antigravityToken(in root: [String: Any]) -> AntigravityToken? {
-        let token = root["token"] as? [String: Any] ?? root
-        guard let access = token["access_token"] as? String, !access.isEmpty else { return nil }
-        let refresh = (token["refresh_token"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let email = ((root["id_token_email"] ?? token["id_token_email"]) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return AntigravityToken(
-            accessToken: access, expiry: parseFlexibleISO(token["expiry"] as? String),
-            refreshToken: refresh?.isEmpty == false ? refresh : nil,
-            email: email?.isEmpty == false ? email : nil)
-    }
-
-    /// ISO 8601 with any number of fractional digits and a numeric offset —
-    /// Python's `isoformat()`, which is what wrote the file.
+    /// ISO 8601 with any number of fractional digits and a numeric offset, as
+    /// Python's `isoformat()` writes it.
     static func parseFlexibleISO(_ raw: String?) -> Date? {
         guard let raw, !raw.isEmpty else { return nil }
         if let date = Dates.parseISO(raw) { return date }
@@ -1187,6 +1107,8 @@ public enum LocalCredentials {
         formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"
         return formatter.date(from: trimmed)
     }
+
+    // MARK: Grok (~/.grok/auth.json written by the grok CLI)
 
     public struct GrokAuth: Sendable {
         public let accessToken: String

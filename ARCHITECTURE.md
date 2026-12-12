@@ -659,11 +659,8 @@ the rest of the app is careful to stay out of the way of.
 
 Six ways a provider gets its credential, in order of preference:
 
-1. **CLI login file** — Codex (`~/.codex/auth.json`), Gemini, Grok, OpenCode Go
-   (`~/.local/share/opencode/auth.json`), Antigravity
-   (`~/.gemini/jetski-standalone-oauth-token`, read only: the app refreshes it
-   while it runs, and refreshing it here would need the app's own OAuth
-   client), Kimi Code (`~/.kimi-code/credentials/<name>.json`, shared by the
+1. **CLI login file** — Codex (`~/.codex/auth.json`), Grok, OpenCode Go
+   (`~/.local/share/opencode/auth.json`), Kimi Code (`~/.kimi-code/credentials/<name>.json`, shared by the
    Kimi Code app and the `kimi` CLI, with the older CLI's `~/.kimi` copy only
    where Kimi Code has never run; renewed here, see below. A file whose access
    and refresh tokens have both run out is no session, and `UsageStore` reads

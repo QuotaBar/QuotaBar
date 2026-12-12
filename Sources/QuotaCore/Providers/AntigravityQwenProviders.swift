@@ -1,465 +1,63 @@
 import Foundation
 
-// MARK: - Antigravity (the app's own OAuth token → Cloud Code quota buckets)
+// MARK: - Antigravity (the CLI's own report, then the running app)
 
-/// Google's Antigravity IDE keeps a standalone OAuth token on disk and
-/// asks the Cloud Code companion API for its model quotas. The same
-/// calls, with the same token: `loadCodeAssist` for the project and plan,
-/// `retrieveUserQuotaSummary` for each model family's 5-hour and weekly
-/// limit, `fetchAvailableModels` for a family the summary leaves out, and
-/// `retrieveUserQuota` when the model list carries no fractions. Request
-/// shapes follow CodexBar's, which follow the app's.
+/// Google's Antigravity, read without ever touching its sign-in. Its terms
+/// (antigravity.google/terms, item 6) forbid using the OAuth tokens it
+/// issues in third-party software, and name suspension as the consequence;
+/// running the unmodified CLI headless is what they permit. Until 0.6.9
+/// QuotaBar also sent the saved token to Google's Cloud Code API and renewed
+/// it when it ran out. That is gone, and so is every read of the saved
+/// sign-in: do not bring either back for an account name or a plan.
 public struct AntigravityProvider: QuotaProvider {
     public let id = ProviderID.antigravity
-    /// Renews the saved sign-in once its hour is up; tests pass their own.
-    var renewal: AntigravityRenewalEnvironment = .live
 
     public init() {}
 
-    static let base = "https://cloudcode-pa.googleapis.com/v1internal"
-    /// Where the Antigravity CLI (1.5) asks, and the quota it counts against:
-    /// the Gemini and the Claude and GPT groups, each with a 5-hour and a
-    /// weekly limit, with Gemini 4 Hydrogen in the Gemini one. The address
-    /// above answers for the same sign-in with an older pool the CLI no
-    /// longer spends, so it read 0% used while the 5-hour limit was down to
-    /// 5%. Measured 2026-12-02.
-    static let dailyBase = "https://daily-cloudcode-pa.googleapis.com/v1internal"
-
     public func isConfigured(config: ConfigStore) -> Bool {
-        AntigravityLocal.isInstalled || AntigravityCLI.executable() != nil
-            || LocalCredentials.antigravityToken() != nil || LocalCredentials.geminiAccessToken() != nil
+        AntigravityLocal.isInstalled || !AntigravityCLI.executables().isEmpty
+            || LocalCredentials.geminiAccessToken() != nil
     }
 
     public func fetch(config: ConfigStore) async throws -> UsageSnapshot {
-        // While the app runs, its own language server has the quota, and
-        // needs no token: the one on disk is an hour old at most (issue #4).
+        // `agy usage --json`, the command Google documents for scripts.
+        let cli = await AntigravityCLI.read()
+        if case let .quota(snapshot) = cli { return snapshot }
+        // No CLI, or it gave nothing: the running app's own server.
         let local = await AntigravityLocal.read()
         if case let .quota(snapshot) = local { return snapshot }
-        // Closed, or never installed: the CLI reports the same quota.
-        let saved = LocalCredentials.antigravityTokens()
-        if let snapshot = await AntigravityCLI.read() { return Self.withAccount(snapshot, saved) }
-
-        // The sign-in the app saved: its token while the hour lasts, then one
-        // QuotaBar renews from its refresh token and keeps in memory.
-        let token: String
-        do {
-            guard !saved.isEmpty else { throw ProviderError.notConfigured(hint: ProviderID.antigravity.setupHint) }
-            token = try await Self.accessToken(saved: saved, env: renewal, local: local)
-        } catch {
-            // Without Antigravity, a Gemini CLI sign-in still has a quota of
-            // its own on an enterprise seat.
-            if let gemini = LocalCredentials.geminiAccessToken() {
-                return try await GeminiCLIQuota.read(token: gemini)
-            }
-            throw error
-        }
-        do {
-            return Self.withAccount(try await Self.readCloud(accessToken: token), saved)
-        } catch ProviderError.unauthorized {
-            // Turned down before its time: renewed once more, then asked again.
-            guard let refresh = saved.lazy.compactMap(\.refreshToken).first else { throw ProviderError.unauthorized }
-            renewal.renewal.discard(refreshToken: refresh)
-            let fresh = try await Self.accessToken(saved: [], refreshTokens: [refresh], env: renewal, local: local)
-            return Self.withAccount(try await Self.readCloud(accessToken: fresh), saved)
-        }
-    }
-
-    /// The account the app saved its sign-in for, under the card's name as
-    /// the running app's own reading has it — the readings without the app
-    /// carry none of their own.
-    static func withAccount(_ snapshot: UsageSnapshot, _ saved: [LocalCredentials.AntigravityToken]) -> UsageSnapshot {
-        guard snapshot.account?.isEmpty ?? true, let email = saved.lazy.compactMap(\.email).first else { return snapshot }
-        var snapshot = snapshot
-        snapshot.account = email
-        return snapshot
-    }
-
-    /// A token good for the Cloud Code API: a saved one with a minute left
-    /// at least, else one renewed from a saved refresh token — the copy that
-    /// runs out later first, then the other.
-    static func accessToken(
-        saved: [LocalCredentials.AntigravityToken],
-        refreshTokens given: [String]? = nil,
-        env: AntigravityRenewalEnvironment,
-        local: AntigravityLocal.Reading) async throws -> String
-    {
-        if let good = saved.first(where: { !$0.isExpired(now: env.now().addingTimeInterval(60)) }) {
-            return good.accessToken
-        }
-        var seen = Set<String>()
-        let refreshTokens = (given ?? saved.compactMap(\.refreshToken)).filter { seen.insert($0).inserted }
-        guard !refreshTokens.isEmpty else { throw ProviderError.sessionExpired(expiredTokenHint(local)) }
-        var failure: AntigravityRenewal.Failure = .noClient
-        for refresh in refreshTokens {
-            do {
-                return try await env.renewal.accessToken(refreshToken: refresh, env: env)
-            } catch let error as AntigravityRenewal.Failure {
-                failure = error
-            }
-        }
-        switch failure {
-        case .signInAgain:
-            throw ProviderError.sessionExpired(signInAgainHint)
-        case .noClient:
-            throw ProviderError.sessionExpired(expiredTokenHint(local))
-        case let .unavailable(detail):
-            throw ProviderError.unavailable(detail)
-        }
-    }
-
-    static var signInAgainHint: String {
-        L10n.t(
-            "Google no longer accepts the sign-in Antigravity saved. Open Antigravity and sign in again.",
-            "Google 不再接受 Antigravity 保存的登录，请打开 Antigravity 重新登录。")
-    }
-
-    /// The quota from Google's Cloud Code API, with the token the app saved:
-    /// the address the CLI spends against first, the older one only when
-    /// that one gives nothing.
-    static func readCloud(accessToken: String) async throws -> UsageSnapshot {
-        var failure: Error = ProviderError.badResponse
-        for base in [dailyBase, base] {
-            do {
-                return try await readCloud(base: base, accessToken: accessToken)
-            } catch {
-                failure = error
-            }
-        }
-        throw failure
-    }
-
-    static func readCloud(base: String, accessToken: String) async throws -> UsageSnapshot {
-        let headers = [
-            "Authorization": "Bearer \(accessToken)",
-            "Accept": "application/json",
-            "User-Agent": Self.userAgent(version: AntigravityLocal.installedVersion),
-        ]
-        let metadata = #"{"metadata":{"ideType":"ANTIGRAVITY","platform":"PLATFORM_UNSPECIFIED","pluginType":"GEMINI"}}"#
-        let assist = try? await HTTP.post(URL(string: "\(base):loadCodeAssist")!, headers: headers, jsonBody: metadata)
-            .requireOK().json(CodeAssist.self)
-        let projectBody = assist?.projectID.map { #"{"project":"\#($0)"}"# } ?? "{}"
-        let plan = assist?.planName
-
-        // The summary the app itself shows: each family with its 5-hour and
-        // weekly limit. The model list below has the 5-hour share alone, so
-        // a week half spent read as 0%.
-        let summary = (try? await HTTP.post(URL(string: "\(base):retrieveUserQuotaSummary")!, headers: headers, jsonBody: projectBody)
-            .requireOK())
-            .flatMap { try? AntigravityLocal.parseSummary($0.data) }?.windows ?? []
-        // Asked even when the summary has every family: the summary names
-        // no models, and the list is where a new one like Gemini 4 Hydrogen
-        // shows up under its family.
-        var quotas: [ModelQuota] = []
-        if let models = try? await HTTP.post(URL(string: "\(base):fetchAvailableModels")!, headers: headers, jsonBody: projectBody)
-            .requireOK().json(AvailableModels.self)
+        // Without Antigravity, a Gemini CLI sign-in still has a quota of its
+        // own on an enterprise seat.
+        if case .missing = cli, let gemini = LocalCredentials.geminiAccessToken(),
+           let snapshot = try? await GeminiCLIQuota.read(token: gemini)
         {
-            quotas = Self.quotas(from: models)
+            return snapshot
         }
-        if base == Self.dailyBase, summary.isEmpty, quotas.isEmpty, assist == nil {
-            // Nothing at all from this address: the older one is tried, and
-            // its own answer says whether the sign-in was turned down.
-            throw ProviderError.badResponse
-        }
-        if !quotas.contains(where: { $0.remainingFraction != nil }), summary.isEmpty {
-            let response = try await HTTP.post(URL(string: "\(base):retrieveUserQuota")!, headers: headers, jsonBody: projectBody)
-                .requireOK()
-            quotas = Self.quotas(from: try response.json(UserQuota.self))
-        }
-        return try Self.snapshot(summary: summary, quotas: quotas, plan: plan)
+        throw Self.failure(cli: cli, local: local, appInstalled: AntigravityLocal.isInstalled)
     }
 
-    /// The app's own, with the installed app's version: Google's quota
-    /// summary leaves the Gemini group out for a client that names no
-    /// version — `antigravity` alone got Claude and GPT and nothing else,
-    /// `antigravity/2.28.0 darwin/arm64` got both. Measured 2026-10-29.
-    static func userAgent(version: String?) -> String {
-        guard let version = version?.nilIfEmpty else { return "antigravity" }
-        #if arch(arm64)
-        let arch = "arm64"
-        #else
-        let arch = "amd64"
-        #endif
-        return "antigravity/\(version) darwin/\(arch)"
-    }
-
-    /// Said when the language server gave nothing, the saved token has run
-    /// out, and QuotaBar could not renew one — no refresh token saved, or no
-    /// client of the installed app's accepted. Open, the app would have
-    /// answered, so the fault is its service, not the sign-in; closed,
-    /// opening it is the whole fix.
-    static func expiredTokenHint(_ local: AntigravityLocal.Reading) -> String {
-        if case .noAnswer = local {
-            return L10n.t(
-                "Antigravity is open but its quota service did not answer, and the sign-in token it saved has expired. Try again in a moment, or restart Antigravity.",
-                "Antigravity 正在运行，但它的额度服务没有应答，保存的登录令牌也已过期。稍后再刷新，或重启 Antigravity。")
-        }
-        return L10n.t(
-            "Antigravity isn't running, the sign-in token it saved has expired, and QuotaBar could not renew it. Open Antigravity and the quota shows again; no need to sign in.",
-            "Antigravity 没有运行，保存的登录令牌已过期，QuotaBar 也没能续期。打开 Antigravity 就能重新读到额度，不用重新登录。")
-    }
-
-    // MARK: Response shapes
-
-    struct CodeAssist: Decodable {
-        struct Tier: Decodable { let id: String?; let name: String? }
-        let currentTier: Tier?
-        /// The subscription — "Google AI Pro" — where `currentTier` is the
-        /// Code Assist tier under it, named just "Antigravity".
-        let paidTier: Tier?
-        /// A string, or an object with an id — the API has sent both.
-        let cloudaicompanionProject: Project?
-
-        var projectID: String? {
-            cloudaicompanionProject?.id?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        }
-
-        /// "Google AI Ultra" reads as "Ultra": the card already says whose
-        /// plan it is, and the long name crowds the title out of the dock.
-        var planName: String? {
-            guard let name = paidTier?.name?.nilIfEmpty ?? currentTier?.name?.nilIfEmpty else { return nil }
-            let prefix = "Google AI "
-            guard name.hasPrefix(prefix), name.count > prefix.count else { return name }
-            return String(name.dropFirst(prefix.count))
-        }
-
-        struct Project: Decodable {
-            let id: String?
-            init(from decoder: Decoder) throws {
-                if let single = try? decoder.singleValueContainer(), let value = try? single.decode(String.self) {
-                    id = value
-                    return
-                }
-                let keyed = try decoder.container(keyedBy: Keys.self)
-                id = try keyed.decodeIfPresent(String.self, forKey: .id)
-                    ?? keyed.decodeIfPresent(String.self, forKey: .projectId)
+    /// What the card says when neither way gave a quota, with what fixes it.
+    static func failure(cli: AntigravityCLI.Reading, local: AntigravityLocal.Reading, appInstalled: Bool) -> ProviderError {
+        switch cli {
+        case .outdated:
+            return .unavailable(L10n.t(
+                "The Antigravity CLI is too old to report its quota. Update `agy` to 1.5.22 or later.",
+                "Antigravity CLI 版本太旧，读不到额度。请把 `agy` 更新到 1.5.22 或更高版本。"))
+        case .failed:
+            return .unavailable(L10n.t(
+                "The Antigravity CLI did not report a quota. Run `agy` in a terminal and check that it is signed in.",
+                "Antigravity CLI 没有返回额度。请在终端运行 `agy`，确认已经登录。"))
+        case .missing, .quota:
+            if case .noAnswer = local {
+                return .unavailable(L10n.t(
+                    "Antigravity is open but its quota service did not answer. Try again in a moment, or install the Antigravity CLI (`agy`) and sign in.",
+                    "Antigravity 正在运行，但它的额度服务没有应答。稍后再刷新，或者安装 Antigravity CLI（`agy`）并登录。"))
             }
-            enum Keys: String, CodingKey { case id, projectId }
+            guard appInstalled else { return .notConfigured(hint: ProviderID.antigravity.setupHint) }
+            return .unavailable(L10n.t(
+                "Antigravity isn't running. Open it, or install the Antigravity CLI (`agy`) and sign in to read the quota without it.",
+                "Antigravity 没有运行。打开它，或者安装 Antigravity CLI（`agy`）并登录，之后不用打开应用也能读到额度。"))
         }
-    }
-
-    struct AvailableModels: Decodable {
-        struct Model: Decodable {
-            let displayName: String?
-            let label: String?
-            let quotaInfo: QuotaInfo?
-            let isInternal: Bool?
-            /// `MODEL_PROVIDER_GOOGLE`, `MODEL_PROVIDER_ANTHROPIC`, …
-            let modelProvider: String?
-        }
-        let models: [String: Model]?
-        /// The models behind tab completion, not ones anyone picks.
-        let tabModelIds: [String]?
-    }
-
-    struct QuotaInfo: Decodable {
-        let remainingFraction: Double?
-        let resetTime: String?
-    }
-
-    struct UserQuota: Decodable {
-        struct Bucket: Decodable {
-            let modelId: String?
-            let remainingFraction: Double?
-            let resetTime: String?
-        }
-        let buckets: [Bucket]?
-    }
-
-    struct ModelQuota: Equatable {
-        let modelID: String
-        let label: String
-        let family: Family?
-        let remainingFraction: Double?
-        let resetsAt: Date?
-
-        init(modelID: String, label: String, provider: String? = nil, remainingFraction: Double?, resetsAt: Date?) {
-            self.modelID = modelID
-            self.label = label
-            family = Family(modelID: modelID, label: label, provider: provider)
-            self.remainingFraction = remainingFraction
-            self.resetsAt = resetsAt
-        }
-
-        /// Reads the same as `other`: the same share left and the same reset,
-        /// or no reset yet on one side. Models on one allowance always do.
-        func readsLike(_ other: ModelQuota) -> Bool {
-            guard remainingFraction == other.remainingFraction else { return false }
-            guard let mine = resetsAt, let theirs = other.resetsAt else { return true }
-            return abs(mine.timeIntervalSince(theirs)) < 60
-        }
-
-        /// Of two readings for one model, the one that binds: less left, then
-        /// the sooner reset, then the id, so the pick does not hang on the
-        /// order the answer listed them in.
-        func binds(before other: ModelQuota) -> Bool {
-            let left = (remainingFraction ?? .greatestFiniteMagnitude, other.remainingFraction ?? .greatestFiniteMagnitude)
-            if left.0 != left.1 { return left.0 < left.1 }
-            let reset = (resetsAt ?? .distantFuture, other.resetsAt ?? .distantFuture)
-            if reset.0 != reset.1 { return reset.0 < reset.1 }
-            return modelID < other.modelID
-        }
-    }
-
-    /// The groups Antigravity's own quota summary uses, named the way
-    /// `AntigravityLocal.groupName` reads them. Each shares one allowance:
-    /// every Gemini model resets at the same moment, and every Claude and GPT
-    /// one at another. Gemini first, since Antigravity is Google's.
-    enum Family: Int, CaseIterable, Hashable {
-        case gemini, claudeAndGPT
-
-        var name: String {
-            switch self {
-            case .gemini: "Gemini"
-            case .claudeAndGPT: "Claude and GPT"
-            }
-        }
-
-        init?(modelID: String, label: String, provider: String?) {
-            switch provider {
-            case "MODEL_PROVIDER_GOOGLE": self = .gemini
-            case "MODEL_PROVIDER_ANTHROPIC", "MODEL_PROVIDER_OPENAI": self = .claudeAndGPT
-            default:
-                let names = [modelID.lowercased(), label.lowercased()]
-                if names.contains(where: { $0.hasPrefix("gemini") }) {
-                    self = .gemini
-                } else if names.contains(where: { $0.hasPrefix("claude") || $0.hasPrefix("gpt") }) {
-                    self = .claudeAndGPT
-                } else {
-                    return nil
-                }
-            }
-        }
-    }
-
-    /// The models a person picks from. The answer also lists the plumbing —
-    /// `chat_20706` and `tab_flash_lite_preview` behind tab completion,
-    /// `gemini-3.8-flash-tiered` behind the tiers — with no name of their
-    /// own, and it gives several ids one name: `gemini-2.5-flash`,
-    /// `gemini-2.5-flash-lite` and two more all answer as "Gemini 3.5 Flash
-    /// Lite". A model with no name, marked internal or used for tab
-    /// completion is left out, and one name is one model. Measured against
-    /// Antigravity 2.28.0, 2026-10-29: 17 entries, 8 models.
-    static func quotas(from response: AvailableModels) -> [ModelQuota] {
-        let tab = Set(response.tabModelIds ?? [])
-        var byLabel: [String: ModelQuota] = [:]
-        for (modelID, model) in response.models ?? [:] {
-            guard let info = model.quotaInfo, model.isInternal != true, !tab.contains(modelID),
-                  let label = model.displayName?.nilIfEmpty ?? model.label?.nilIfEmpty ?? unnamedModels(modelID)
-            else { continue }
-            let next = ModelQuota(
-                modelID: modelID,
-                label: label,
-                provider: model.modelProvider,
-                remainingFraction: info.remainingFraction,
-                resetsAt: LocalCredentials.parseFlexibleISO(info.resetTime))
-            if let existing = byLabel[label], existing.binds(before: next) { continue }
-            byLabel[label] = next
-        }
-        return byLabel.values.sorted(by: ordered)
-    }
-
-    /// Models people pick that the list sends with no name of their own:
-    /// `gemini-4-hydrogen-sonar` is the Gemini 4 Hydrogen the CLI offers
-    /// (agy 1.5.22, 2026-12-02). Matched on the id's start, so another
-    /// variant of the model gets the same name. Plumbing stays unnamed.
-    static func unnamedModels(_ modelID: String) -> String? {
-        let names = ["gemini-4-hydrogen": "Gemini 4 Hydrogen"]
-        let id = modelID.lowercased()
-        return names.first { id.hasPrefix($0.key) }?.value
-    }
-
-    /// Several buckets can name one model; the emptiest one is the binding.
-    static func quotas(from response: UserQuota) -> [ModelQuota] {
-        var byModel: [String: ModelQuota] = [:]
-        for bucket in response.buckets ?? [] {
-            guard let modelID = bucket.modelId?.nilIfEmpty else { continue }
-            let next = ModelQuota(
-                modelID: modelID,
-                label: modelID,
-                remainingFraction: bucket.remainingFraction,
-                resetsAt: LocalCredentials.parseFlexibleISO(bucket.resetTime))
-            if let existing = byModel[modelID], existing.binds(before: next) { continue }
-            byModel[modelID] = next
-        }
-        return byModel.values.sorted(by: ordered)
-    }
-
-    /// Gemini, then Claude and GPT, then anything else; by name within each.
-    static func ordered(_ a: ModelQuota, _ b: ModelQuota) -> Bool {
-        let last = Family.allCases.count
-        let rank = (a.family?.rawValue ?? last, b.family?.rawValue ?? last)
-        return rank.0 != rank.1 ? rank.0 < rank.1 : a.label < b.label
-    }
-
-    /// Each family from the summary when the summary has it, else from the
-    /// model list; Gemini first, since with nothing used the first window is
-    /// the one the menu bar shows. Groups the summary has beyond the two
-    /// families come last.
-    static func snapshot(summary: [UsageWindow] = [], quotas: [ModelQuota], plan: String?) throws -> UsageSnapshot {
-        let names = Set(Family.allCases.map(\.name))
-        let covered = Set(summary.compactMap(\.scope))
-        let byFamily = Dictionary(grouping: quotas) { $0.family }
-        var windows: [UsageWindow] = []
-        for family in Family.allCases.map(Optional.some) + [nil] {
-            if let family, covered.contains(family.name) {
-                // The family's models in the hover, as the model list names them.
-                let members = (byFamily[family] ?? []).sorted(by: ordered).map(\.label)
-                windows += summary.filter { $0.scope == family.name }.map { window in
-                    var window = window
-                    if window.note == nil, !members.isEmpty { window.note = members.joined(separator: ", ") }
-                    return window
-                }
-            } else {
-                windows += modelWindows((byFamily[family] ?? []).sorted(by: ordered), family: family)
-            }
-        }
-        windows += summary.filter { !names.contains($0.scope ?? "") }
-        guard !windows.isEmpty else { throw ProviderError.badResponse }
-        return UsageSnapshot(planName: plan?.nilIfEmpty, windows: windows)
-    }
-
-    /// A family whose models all read alike is on one allowance, and is one
-    /// window named for the family, with its models in the hover. A family
-    /// whose models part ways keeps a window per model, so one that runs out
-    /// on its own still shows.
-    static func modelWindows(_ members: [ModelQuota], family: Family?) -> [UsageWindow] {
-        var rows: [(title: String, note: String?, quota: ModelQuota)] = []
-        if let family, members.count > 1, members.allSatisfy({ a in members.allSatisfy { a.readsLike($0) } }),
-           let binding = members.min(by: { $0.binds(before: $1) })
-        {
-            rows.append((family.name, members.map(\.label).joined(separator: ", "), binding))
-        } else {
-            rows = members.map { ($0.label, nil, $0) }
-        }
-        return rows.map { row in
-            UsageWindow(
-                title: row.title,
-                usedPercent: row.quota.remainingFraction.map { (1 - min(max($0, 0), 1)) * 100 },
-                resetsAt: row.quota.resetsAt,
-                scope: row.title,
-                note: row.note)
-        }
-    }
-
-    /// Pinned by the tests against recorded shapes.
-    public static func parse(models data: Data, plan: String? = nil) throws -> UsageSnapshot {
-        let response: AvailableModels
-        do { response = try JSONDecoder().decode(AvailableModels.self, from: data) } catch { throw ProviderError.badResponse }
-        return try snapshot(quotas: quotas(from: response), plan: plan)
-    }
-
-    public static func parse(buckets data: Data, plan: String? = nil) throws -> UsageSnapshot {
-        let response: UserQuota
-        do { response = try JSONDecoder().decode(UserQuota.self, from: data) } catch { throw ProviderError.badResponse }
-        return try snapshot(quotas: quotas(from: response), plan: plan)
-    }
-
-    /// The summary and the model list together, as `fetch` puts them.
-    static func parse(summary: Data?, models: Data, plan: String? = nil) throws -> UsageSnapshot {
-        let windows = summary.flatMap { try? AntigravityLocal.parseSummary($0) }?.windows ?? []
-        let response: AvailableModels
-        do { response = try JSONDecoder().decode(AvailableModels.self, from: models) } catch { throw ProviderError.badResponse }
-        return try snapshot(summary: windows, quotas: quotas(from: response), plan: plan)
     }
 }
 

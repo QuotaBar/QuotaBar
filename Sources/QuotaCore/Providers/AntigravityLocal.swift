@@ -3,16 +3,13 @@ import Foundation
 // MARK: - Antigravity's own language server
 
 /// The quota Antigravity itself shows, asked of the language server the app
-/// runs on the loopback interface (issue #4).
+/// runs on the loopback interface (issue #4). Asked only when the CLI gave
+/// nothing: Google documents the CLI's report and not this service, and its
+/// terms do not say whether reading it is allowed.
 ///
-/// The sign-in token Antigravity leaves in the keychain and in
-/// `~/.gemini/jetski-standalone-oauth-token` is written when you sign in and
-/// not again: an hour later it has expired however long the app stays open,
-/// and refreshing it would take Antigravity's own OAuth client, which is not
-/// QuotaBar's to carry. The language server needs no token of ours, and it
-/// answers with the limits as the app groups them — Gemini, and Claude and
-/// GPT, each with a 5-hour and a weekly limit. The cloud route asks Google
-/// for the same summary, with a token that lasts an hour.
+/// It needs no Google sign-in of ours, and it answers with the limits as the
+/// app groups them — Gemini, and Claude and GPT, each with a 5-hour and a
+/// weekly limit.
 ///
 /// It is found by its command line: the `language_server` inside
 /// `Antigravity.app`, with the `--csrf_token` it checks on every call. Its
@@ -46,8 +43,7 @@ enum AntigravityLocal {
         ["/Applications/Antigravity.app", FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Antigravity.app").path]
     }
 
-    /// Where Antigravity lives now: inside the Gemini app. Its version is
-    /// Gemini's, not Antigravity's, so `installedVersion` does not read it.
+    /// Where Antigravity lives now: inside the Gemini app.
     static var geminiAppPaths: [String] {
         ["/Applications/Gemini.app", FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Gemini.app").path]
     }
@@ -60,16 +56,6 @@ enum AntigravityLocal {
     /// The hubs' own records of themselves.
     static var daemonDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini/antigravity/daemon", isDirectory: true)
-    }
-
-    /// The installed app's version, `2.28.0`.
-    static var installedVersion: String? {
-        appPaths.lazy.compactMap { path -> String? in
-            let plist = URL(fileURLWithPath: path).appendingPathComponent("Contents/Info.plist")
-            guard let info = NSDictionary(contentsOf: plist) else { return nil }
-            guard let version = info["CFBundleShortVersionString"] as? String, !version.isEmpty else { return nil }
-            return version
-        }.first
     }
 
     static func read() async -> Reading {
@@ -253,15 +239,14 @@ enum AntigravityLocal {
         }
         /// The language server wraps Google's answer in `response`.
         let response: Response?
-        /// Google's own answer, as the cloud route gets it.
+        /// Google's own answer, without the wrapping.
         let groups: [Group]?
     }
 
     /// `{"response":{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h",
     /// "window":"5h","remainingFraction":1,"resetTime":"2026-09-16T14:42:11Z"}, …]}, …]}}`
     /// from the language server, which passes on Google's
-    /// `retrieveUserQuotaSummary` as it is; the cloud route reads the same
-    /// answer without the `response` around it.
+    /// `retrieveUserQuotaSummary` as it is.
     ///
     /// One window per bucket, scoped to its group. The answer is protobuf's
     /// JSON, which leaves out a field at its zero value: a bucket with no

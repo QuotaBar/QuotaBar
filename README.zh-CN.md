@@ -49,9 +49,18 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.8**（2026-11-29） · 开发中 **30** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.8**（2026-11-29） · 开发中 **31** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
+<summary><b>2026-12-12</b> · 未发布 · 调整 1</summary>
+
+**调整**
+
+- Antigravity 不再使用它保存的登录令牌：Google 的条款禁止第三方软件这样做，违反可能导致 Antigravity 被停用。现在优先用官方命令 `agy usage --json` 读取，需要 Antigravity CLI 1.5.22 或更高版本；读不到时，再向正在运行的 Antigravity 应用读取。没装 CLI、应用也没打开时，卡片会提示该怎么做。用 CLI 读取时，卡片不显示套餐和账号。
+
+</details>
+
+<details>
 <summary><b>2026-12-11</b> · 未发布 · 修复 5</summary>
 
 **修复**
@@ -74,15 +83,6 @@ Gatekeeper 可以直接打开。
 **修复**
 
 - Antigravity 卡片的 Gemini 重新显示每周限额：Google 的额度汇总不再返回 Gemini 组，之前 Gemini 只剩一行 5 小时用量、没有每周限额。现在没装 `agy` 时也会用 T3 Code 下载的 Antigravity CLI 读取；还没用过的组不再显示 1970 年的重置时间。
-
-</details>
-
-<details>
-<summary><b>2026-12-04</b> · 未发布 · 调整 1</summary>
-
-**调整**
-
-- Nous Portal 卡片里没有充值额度、结转额度或可用总额时不再显示这几行，不会出现一排 $0.00。
 
 </details>
 

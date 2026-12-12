@@ -405,9 +405,9 @@ enum Snapshot {
                 ],
                 fetchedAt: now.addingTimeInterval(-3 * 3600)),
                 error: ProviderError.sessionExpired(LocalCredentials.claudeSignedOutHint).errorDescription ?? ""),
-            .antigravity: .failed(ProviderError.notConfigured(hint: L10n.t(
-                "Antigravity isn't running, and the sign-in token it saved has expired. Open Antigravity and the quota shows again; no need to sign in.",
-                "Antigravity 没有运行，保存的登录令牌也已过期。打开 Antigravity 就能重新读到额度，不用重新登录。")).errorDescription ?? ""),
+            .antigravity: .failed(ProviderError.unavailable(L10n.t(
+                "The Antigravity CLI did not report a quota. Run `agy` in a terminal and check that it is signed in.",
+                "Antigravity CLI 没有返回额度。请在终端运行 `agy`，确认已经登录。")).errorDescription ?? ""),
             .zhipu: .failed(ProviderError.notConfigured(hint: ProviderID.zhipu.setupHint).errorDescription ?? ""),
         ]
         for id in [ProviderID.deepseek, .openrouter, .qwen].prefix(extra) {

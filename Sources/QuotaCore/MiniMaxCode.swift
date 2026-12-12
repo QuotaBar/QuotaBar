@@ -812,9 +812,20 @@ public enum MiniMaxSigningReader {
         return MiniMaxSigning(salt: salt, suffix: suffix)
     }
 
+    /// Where `needle` first starts in `data`.
+    private static func offset(of needle: String, in data: Data) -> Int? {
+        let pattern = Array(needle.utf8)
+        return data.withUnsafeBytes { buffer -> Int? in
+            guard let base = buffer.baseAddress, buffer.count >= pattern.count,
+                  let hit = memmem(base, buffer.count, pattern, pattern.count)
+            else { return nil }
+            return base.distance(to: UnsafeRawPointer(hit))
+        }
+    }
+
     /// The text between the first `prefix` and the `end` after it.
     private static func between(_ prefix: String, _ end: String, in data: Data, maxLength: Int) -> String? {
-        guard let start = AntigravityClients.occurrences(of: prefix, in: data).first else { return nil }
+        guard let start = offset(of: prefix, in: data) else { return nil }
         let from = start + prefix.utf8.count
         let window = data[from ..< min(data.count, from + maxLength + end.utf8.count)]
         guard let range = window.range(of: Data(end.utf8)), range.lowerBound > from else { return nil }

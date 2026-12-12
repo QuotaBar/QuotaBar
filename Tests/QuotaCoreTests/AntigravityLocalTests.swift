@@ -102,7 +102,7 @@ final class AntigravityLocalTests: XCTestCase {
         XCTAssertEqual(Set(snapshot.windows.map(\.id)).count, 4)
     }
 
-    /// Google's answer as the cloud route gets it: no `response` around it.
+    /// Google's own answer: no `response` around it.
     func testTheCloudSummaryReadsTheSameWithoutTheWrapper() throws {
         let cloud = """
         {"groups":[
@@ -142,25 +142,5 @@ final class AntigravityLocalTests: XCTestCase {
         XCTAssertNil(AntigravityLocal.windowSeconds("fortnightly"))
         XCTAssertEqual(AntigravityLocal.groupName("Gemini Models"), "Gemini")
         XCTAssertEqual(AntigravityLocal.groupName(nil), "Antigravity")
-    }
-
-    /// The keychain copy, in go-keyring's wrapping — the one Antigravity
-    /// 2.14 updates at every sign-in.
-    func testTheKeychainCopyOfTheToken() throws {
-        let json = #"{"token":{"access_token":"ya29.x","token_type":"Bearer","refresh_token":"1//r","expiry":"2026-09-16T15:41:15.894967+05:00"},"id_token":"e.y.j","auth_method":"consumer"}"#
-        let wrapped = "go-keyring-base64:" + Data(json.utf8).base64EncodedString()
-        let token = try XCTUnwrap(LocalCredentials.antigravityToken(keychainSecret: wrapped))
-        XCTAssertEqual(token.accessToken, "ya29.x")
-        XCTAssertEqual(token.expiry, LocalCredentials.parseFlexibleISO("2026-09-16T15:41:15.894967+05:00"))
-        XCTAssertEqual(LocalCredentials.antigravityToken(keychainSecret: json)?.accessToken, "ya29.x")
-        XCTAssertNil(LocalCredentials.antigravityToken(keychainSecret: "go-keyring-base64:!!!"))
-    }
-
-    /// The hint that sent people to open an app already open is gone.
-    func testAnExpiredTokenSaysWhatIsTrue() {
-        L10n.override = .en
-        defer { L10n.override = .system }
-        XCTAssertTrue(AntigravityProvider.expiredTokenHint(.noAnswer).contains("is open"))
-        XCTAssertTrue(AntigravityProvider.expiredTokenHint(.notRunning).contains("isn't running"))
     }
 }

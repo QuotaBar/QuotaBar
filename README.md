@@ -50,9 +50,18 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.8** (2026-11-29) · **30** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.8** (2026-11-29) · **31** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-12-12</b> · Unreleased · 1 changed</summary>
+
+**Changed**
+
+- Antigravity's saved sign-in token is no longer used: Google's terms forbid that in third-party software, and breaking them can get Antigravity access suspended. The quota now comes first from the official `agy usage --json` command, which needs Antigravity CLI 1.5.22 or later, then from the Antigravity app while it is open. With neither, the card says what to do. Read through the CLI, the card shows no plan or account.
+
+</details>
+
+<details>
 <summary><b>2026-12-11</b> · Unreleased · 5 fixed</summary>
 
 **Fixed**
@@ -75,15 +84,6 @@ Latest release **0.6.8** (2026-11-29) · **30** changes in development · [full 
 **Fixed**
 
 - The Antigravity card shows the Gemini weekly limit again: Google's quota summary no longer returns the Gemini group, so Gemini was down to a single 5-hour row. Without `agy` installed, the Antigravity CLI that T3 Code downloads is now read too, and a group not used yet no longer shows a reset in 1970.
-
-</details>
-
-<details>
-<summary><b>2026-12-04</b> · Unreleased · 1 changed</summary>
-
-**Changed**
-
-- The Nous Portal card no longer shows top-up, rollover or total usable rows when they are empty, so there is no row of $0.00.
 
 </details>
 

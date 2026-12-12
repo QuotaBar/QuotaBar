@@ -2,8 +2,7 @@ import XCTest
 @testable import QuotaCore
 @testable import QuotaModel
 
-/// `agy -p /usage --output-format json`, in the shape agy 1.1.11 and later
-/// print it.
+/// `agy usage --json`, in the shape agy 1.5.22 and later print it.
 final class AntigravityCLITests: XCTestCase {
     private func report(status: String = "SUCCESS", command: String = "usage", disabled: Bool = false) -> String {
         """
@@ -77,6 +76,77 @@ final class AntigravityCLITests: XCTestCase {
         XCTAssertNotNil(snapshot.windows[1].resetsAt)
         XCTAssertNil(snapshot.windows[2].resetsAt)
         XCTAssertNil(snapshot.windows[3].resetsAt)
+    }
+
+    /// antigravity 1.5.30, 2026-12-12: the group says which models it has,
+    /// and an unused one has no reset time at all.
+    func testTheGroupsModelsGoInTheHover() throws {
+        let json = """
+        {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
+          {"name":"Claude and GPT models","description":"Models within this group: Claude Opus 5.5, Claude Sonnet 5.5","buckets":[
+            {"id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":1}]}]}}}
+        """
+        let snapshot = try AntigravityCLI.parseReport(Data(json.utf8))
+        XCTAssertEqual(snapshot.windows.first?.note, "Claude Opus 5.5, Claude Sonnet 5.5")
+        XCTAssertNil(snapshot.windows.first?.resetsAt)
+        XCTAssertNil(AntigravityCLI.models("Shared limits"))
+    }
+
+    func testOnlyAnAgyWithTheUsageCommandIsAsked() {
+        XCTAssertTrue(AntigravityCLI.isSupported(version: "1.5.22\n"))
+        XCTAssertTrue(AntigravityCLI.isSupported(version: "1.10.0"))
+        XCTAssertTrue(AntigravityCLI.isSupported(version: "2.0.0"))
+        XCTAssertFalse(AntigravityCLI.isSupported(version: "1.5.21"))
+        XCTAssertFalse(AntigravityCLI.isSupported(version: "1.1.11"))
+        XCTAssertFalse(AntigravityCLI.isSupported(version: "Select login method:"))
+    }
+
+    /// A stand-in agy that logs what it was asked and where `open` leads.
+    private func standIn(version: String, usage: String, in folder: URL) throws -> (path: String, log: URL) {
+        let log = folder.appendingPathComponent("log-\(version)")
+        let reply = folder.appendingPathComponent("reply-\(version)")
+        try Data(usage.utf8).write(to: reply)
+        let path = folder.appendingPathComponent("agy-\(version)").path
+        let script = """
+        #!/bin/sh
+        echo "$*" >> "\(log.path)"
+        if [ "$1" = "--version" ]; then echo \(version); exit 0; fi
+        open https://example.com && echo "browser opened" >> "\(log.path)"
+        cat "\(reply.path)"
+        """
+        FileManager.default.createFile(atPath: path, contents: Data(script.utf8), attributes: [.posixPermissions: 0o755])
+        return (path, log)
+    }
+
+    func testAnOldAgyIsPassedOverAndNoBrowserOpens() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let old = try standIn(version: "1.5.21", usage: report(), in: folder)
+        let new = try standIn(version: "1.5.30", usage: report(), in: folder)
+        let signedOut = try standIn(version: "1.5.31", usage: "Select login method:", in: folder)
+
+        guard case .missing = AntigravityCLI.read(executables: []) else { return XCTFail() }
+        guard case .outdated = AntigravityCLI.read(executables: [old.path]) else { return XCTFail() }
+        XCTAssertEqual(try String(contentsOf: old.log, encoding: .utf8), "--version\n", "never asked for usage")
+        guard case let .quota(snapshot) = AntigravityCLI.read(executables: [old.path, new.path]) else { return XCTFail() }
+        XCTAssertEqual(snapshot.windows.count, 4)
+        XCTAssertEqual(try String(contentsOf: new.log, encoding: .utf8), "--version\nusage --json\n")
+        guard case .failed = AntigravityCLI.read(executables: [signedOut.path]) else { return XCTFail() }
+    }
+
+    func testT3sCLIIsFoundActiveVersionFirst() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let root = home.appendingPathComponent(".t3/tools/antigravity-acp/darwin-arm64")
+        for version in ["aaa", "zzz"] {
+            let dir = root.appendingPathComponent("versions/\(version)")
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            FileManager.default.createFile(
+                atPath: dir.appendingPathComponent("antigravity").path, contents: Data(), attributes: [.posixPermissions: 0o755])
+        }
+        try Data(#"{"releaseId":"zzz"}"#.utf8).write(to: root.appendingPathComponent("active.json"))
+        XCTAssertEqual(AntigravityCLI.t3Binaries(home: home).map { $0.deletingLastPathComponent().lastPathComponent }, ["zzz", "aaa"])
     }
 
     func testADisabledLimitIsLeftOut() throws {

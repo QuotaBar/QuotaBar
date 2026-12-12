@@ -596,8 +596,8 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
             "Sign in with the grok CLI or paste a token in Settings. Grok Bot paid for with SuperGrok shows here once the Grok Bot app is signed in.",
             "用 grok CLI 登录，或在设置中粘贴 token。用 SuperGrok 开通的 Grok Bot，登录 Grok Bot 应用后显示在这里。")
         case .antigravity: return L10n.t(
-            "Open Antigravity and sign in, or run the Antigravity CLI (`agy`) once and sign in. While the app runs, the quota is read from the app itself; otherwise from `agy`, then with the sign-in the app saved — its token lasts an hour, after which QuotaBar renews one of its own and keeps it in memory, so Antigravity need not be open. A Gemini CLI sign-in (Code Assist Standard or Enterprise) is read too.",
-            "打开 Antigravity 并登录，或者运行一次 Antigravity CLI（`agy`）并登录。应用运行时直接向它读取额度；否则向 `agy` 读取，再不行用应用保存的登录读取——其中的令牌一小时后过期，之后由 QuotaBar 自己续期并只保存在内存里，所以不用开着 Antigravity。用 Gemini CLI 登录的企业版（Code Assist Standard / Enterprise）也会读取。")
+            "Install the Antigravity CLI (`agy`, 1.5.22 or later), run it once and sign in. Without it, the quota is read from the Antigravity app while the app is open. A Gemini CLI sign-in (Code Assist Standard or Enterprise) is read too.",
+            "安装 Antigravity CLI（`agy`，1.5.22 或更高版本），运行一次并登录。没装的话，只有打开 Antigravity 应用时才能读到额度。用 Gemini CLI 登录的企业版（Code Assist Standard / Enterprise）也会读取。")
         case .volcengine: return L10n.t(
             "Install arkcli and run `arkcli auth login`.",
             "安装 arkcli 并运行 `arkcli auth login` 登录。")

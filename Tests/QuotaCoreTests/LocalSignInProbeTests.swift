@@ -83,24 +83,10 @@ final class LocalSignInProbeTests: XCTestCase {
         }
     }
 
-    /// Renews Antigravity's saved sign-in for real, as the card does once the
-    /// saved token has run out, and reads the quota with what came back.
-    func testAntigravityRenewalForReal() async throws {
-        let clients = AntigravityClients.installed()
-        print("PROBE antigravity clients in the installed app: \(clients.count) pairings of \(Set(clients.map(\.id)).count) ids")
-        let saved = LocalCredentials.antigravityTokens()
-        print("PROBE antigravity saved copies: \(saved.count), with refresh token: \(saved.filter { $0.refreshToken != nil }.count), "
-            + "expired: \(saved.map { $0.isExpired() })")
-        let refresh = try XCTUnwrap(saved.lazy.compactMap(\.refreshToken).first)
-        let env = AntigravityRenewalEnvironment(renewal: AntigravityRenewal())
-        let started = Date()
-        let token = try await env.renewal.accessToken(refreshToken: refresh, env: env)
-        print("PROBE antigravity renewed in \(String(format: "%.1f", Date().timeIntervalSince(started)))s, token differs from saved: \(!saved.contains { $0.accessToken == token })")
-        show("antigravity-renewed", try await AntigravityProvider.readCloud(accessToken: token))
-        // Antigravity's own files are untouched.
-        let after = LocalCredentials.antigravityTokens()
-        XCTAssertEqual(after.map(\.accessToken), saved.map(\.accessToken))
-        XCTAssertEqual(after.map(\.refreshToken), saved.map(\.refreshToken))
+    /// The Antigravity CLI's own report, as the card reads it.
+    func testAntigravityCLIForReal() async throws {
+        guard case let .quota(snapshot) = await AntigravityCLI.read() else { return XCTFail("agy gave no quota") }
+        show("antigravity-cli", snapshot)
     }
 
     /// MiniMax Code's signed user-info request, for the account under the card.
