@@ -39,6 +39,8 @@ final class UsageStore: ObservableObject {
     /// The browser's platform.claude.com sign-in, for the plan's API credit,
     /// is sealed with a key not read yet. Optional, so only Settings asks.
     @Published private(set) var claudeConsoleNeedsAuthorization = false
+    /// The browsers' Google sign-in is sealed with a key not read yet.
+    @Published private(set) var geminiNeedsAuthorization = false
     /// The browsers signed in to platform.claude.com.
     @Published private(set) var claudeConsoleSources: [String] = []
 
@@ -52,6 +54,7 @@ final class UsageStore: ObservableObject {
         case .cursor: cursorCredential == .needsAuthorization && config.credential(for: .cursor) == nil
         case .zed: zedSignInState() == .needsAuthorization && config.credential(for: .zed) == nil
         case .claudePlatform: claudeConsoleNeedsAuthorization && config.credential(for: .claudePlatform) == nil
+        case .geminiApp: geminiNeedsAuthorization && config.credential(for: .geminiApp) == nil
         default: false
         }
     }
@@ -756,7 +759,7 @@ final class UsageStore: ObservableObject {
     /// Re-evaluates which providers have usable credentials.
     func refreshConfigured() {
         Task { [config] in
-            let (ready, local, sources, claude, claudeOthers, claudeWeb, console, grokBot, qoder, cursor) = await Task.detached(priority: .utility) {
+            let (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, grokBot, qoder, cursor) = await Task.detached(priority: .utility) {
                 let ready = Set(ProviderID.allCases.filter {
                     ProviderRegistry.make($0).isConfigured(config: config)
                 })
@@ -772,10 +775,12 @@ final class UsageStore: ObservableObject {
                 let claudeOthers = LocalCredentials.claudeExtrasNeedAuthorization()
                 let claudeWeb = ClaudeProvider.webNeedsAuthorization(config: config)
                 let console = (names: ClaudeConsoleCredits.detectedNames, sealed: ClaudeConsoleCredits.needsAuthorization())
+                // A card that is off does not have the browser's key tried.
+                let gemini = config.isEnabled(.geminiApp) && GeminiAppProvider.needsAuthorization()
                 let grokBot = GrokBot.sessionState()
                 let qoder = QoderApp.sessionState()
                 let cursor = LocalCredentials.cursorSessionState()
-                return (ready, local, sources, claude, claudeOthers, claudeWeb, console, grokBot, qoder, cursor)
+                return (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, grokBot, qoder, cursor)
             }.value
             self.configured = ready
             self.signedInLocally = local
@@ -785,6 +790,7 @@ final class UsageStore: ObservableObject {
             self.claudeWebNeedsAuthorization = claudeWeb
             if self.claudeConsoleSources != console.names { self.claudeConsoleSources = console.names }
             self.claudeConsoleNeedsAuthorization = console.sealed
+            self.geminiNeedsAuthorization = gemini
             self.grokBotCredential = grokBot
             self.qoderCredential = qoder
             self.cursorCredential = cursor
@@ -865,6 +871,12 @@ final class UsageStore: ObservableObject {
             }
         case .claudePlatform:
             authorizeClaudeConsole()
+        case .geminiApp:
+            Task {
+                _ = await GeminiAppProvider.authorizeAsync()
+                refresh(.geminiApp)
+                refreshConfigured()
+            }
         case .zed:
             Task {
                 _ = await ZedProvider.authorizeAsync()
@@ -1270,6 +1282,8 @@ final class UsageStore: ObservableObject {
             history[id] = UsageHistoryStore.shared.readings(for: id).map(\.percent)
             if selected == nil && enabled.count == 1 { selected = id }
             refresh(id)
+            // Its keychain button is looked into only while the card is on.
+            if id == .geminiApp { refreshConfigured() }
             Task { await refreshServiceStatus([id]) }
         } else {
             enabled.removeAll { $0 == id }

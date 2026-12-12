@@ -7,6 +7,10 @@
 
 ### 2026-12-12
 
+#### 新增
+
+- 新增「Gemini 应用」：显示在 gemini.google.com 聊天用的 5 小时和每周额度，和 Antigravity 分开计算。用浏览器里的 Google 登录读取，也可以在设置里粘贴 Cookie。默认关闭，在设置 › 服务商里打开；Cookie 只发送给 gemini.google.com。
+
 #### 调整
 
 - Antigravity 不再使用它保存的登录令牌：Google 的条款禁止第三方软件这样做，违反可能导致 Antigravity 被停用。现在优先用官方命令 `agy usage --json` 读取，需要 Antigravity CLI 1.5.22 或更高版本；读不到时，再向正在运行的 Antigravity 应用读取。没装 CLI、应用也没打开时，卡片会提示该怎么做。用 CLI 读取时，卡片不显示套餐和账号。

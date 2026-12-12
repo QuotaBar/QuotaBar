@@ -275,7 +275,9 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     // CLI's quota) was folded into `antigravity` in October 2026: Google moved
     // its Pro, Ultra and free users from the Gemini CLI to Antigravity on
     // 2026-06-18, so the two cards showed one account twice; the Gemini CLI's
-    // sign-in is now the Antigravity card's last way in (`renamed`).
+    // sign-in is now the Antigravity card's last way in (`renamed`). The
+    // Gemini app's own limits are another quota, hence `gemini-app`: the old
+    // id must go on meaning Antigravity.
     case codex
     case claude
     case cursor
@@ -284,6 +286,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     case opencodeGo = "opencode-go"
     case minimax
     case antigravity
+    case geminiApp = "gemini-app"
     case manus
     case deepseek
     case grok
@@ -347,6 +350,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .deepseek: "DeepSeek"
         case .grok: "Grok"
         case .antigravity: "Antigravity"
+        case .geminiApp: L10n.t("Gemini app", "Gemini 应用")
         case .qwen: L10n.t("Qwen", "千问")
         case .alibaba: L10n.t("Alibaba Coding Plan", "阿里云百炼")
         case .volcengine: L10n.t("Volcengine Ark", "火山方舟")
@@ -389,6 +393,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .deepseek: "magnifyingglass"
         case .grok: "bolt"
         case .antigravity: "arrow.up.circle"
+        case .geminiApp: "star"
         case .qwen: "cloud"
         case .alibaba: "cloud.fill"
         case .volcengine: "mountain.2"
@@ -429,6 +434,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .deepseek: "4D9F7B"
         case .grok: "22C55E"
         case .antigravity: "8AB4F8"
+        case .geminiApp: "4285F4"
         case .qwen: "C084FC"
         case .alibaba: "FF7A1A"
         case .volcengine: "5B9BFF"
@@ -469,6 +475,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .deepseek: URL(string: "https://platform.deepseek.com/usage")
         case .grok: URL(string: "https://grok.com")
         case .antigravity: URL(string: "https://antigravity.google")
+        case .geminiApp: URL(string: "https://gemini.google.com/usage")
         case .qwen: URL(string: "https://home.qwencloud.com/billing/subscription/token-plan-individual")
         case .alibaba: URL(string: "https://bailian.console.aliyun.com/cn-beijing/?tab=model#/efm/coding_plan")
         case .volcengine: URL(string: "https://console.volcengine.com/ark/region:ark+cn-beijing/openManagement")
@@ -578,6 +585,10 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
             return L10n.t("Automatic if the Amp CLI is signed in. Or paste an access token (ampcode.com → Settings), or a Cookie header from ampcode.com containing session; something pasted is used first.", "已登录 Amp CLI 时自动读取。或粘贴访问令牌（ampcode.com → Settings），或粘贴 ampcode.com 含 session 的 Cookie 头；粘贴的凭据优先使用。")
         case .factory:
             return L10n.t("Automatic if FACTORY_API_KEY is set in ~/.factory/.env. Or paste a Factory API key (app.factory.ai → Settings → API Keys), or a Cookie or Authorization header from app.factory.ai; something pasted is used first.", "~/.factory/.env 里设有 FACTORY_API_KEY 时自动读取。或粘贴 Factory API Key（app.factory.ai → Settings → API Keys），或 app.factory.ai 的 Cookie 头或 Authorization 头；粘贴的凭据优先使用。")
+        case .geminiApp:
+            return L10n.t(
+                "Automatic if a browser is signed in to gemini.google.com. Or paste the full Cookie header (gemini.google.com/usage → DevTools → Network → any request → Cookie); it is used first.",
+                "浏览器已登录 gemini.google.com 时自动读取。或粘贴完整的 Cookie 头（gemini.google.com/usage → 开发者工具 → 网络 → 任一请求 → Cookie），粘贴的优先使用。")
         case .nous:
             return L10n.t("Automatic if Hermes Agent is signed in to Nous Portal (`hermes auth add nous`). Or paste a Nous Portal access token; it lasts about an hour.", "已用 Hermes Agent 登录 Nous Portal（`hermes auth add nous`）时自动读取。或粘贴 Nous Portal 访问令牌，有效期约一小时。")
         case .volcengine, .windsurf, .kiro, .jetbrains:
@@ -626,6 +637,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .augment: return L10n.t("Install the Auggie CLI and run `auggie login`, or paste an app.augmentcode.com Cookie in Settings.", "安装 Auggie CLI 并运行 `auggie login` 登录，或在设置里粘贴 app.augmentcode.com 的 Cookie。")
         case .amp: return L10n.t("Install the Amp CLI and sign in, or paste an Amp access token in Settings.", "安装 Amp CLI 并登录，或在设置里粘贴 Amp 访问令牌。")
         case .factory: return L10n.t("Paste a Factory API key in Settings, or put FACTORY_API_KEY=… in ~/.factory/.env.", "在设置里粘贴 Factory API Key，或在 ~/.factory/.env 里写入 FACTORY_API_KEY=…。")
+        case .geminiApp: return L10n.t("Sign in at gemini.google.com in Chrome, Edge, Brave, Arc, Firefox or Safari, or paste its Cookie header in Settings.", "在 Chrome、Edge、Brave、Arc、Firefox 或 Safari 里登录 gemini.google.com，或在设置里粘贴它的 Cookie 头。")
         case .nous: return L10n.t("Sign in with Hermes Agent (`hermes auth add nous`). Its token lasts an hour; any `hermes` run renews it.", "用 Hermes Agent 登录（`hermes auth add nous`）。令牌有效期一小时，运行任意 `hermes` 命令即可续期。")
         default: return credentialHint ?? ""
         }

@@ -405,6 +405,7 @@ final class ConfigResilienceTests: XCTestCase {
         XCTAssertEqual(config.islandPin, .antigravity)
         XCTAssertEqual(config.headlineWindows, [.antigravity: "Gemini"], "Antigravity's own pick wins")
         XCTAssertNil(ProviderID(rawValue: "gemini"))
+        XCTAssertEqual(try decode(#"{"enabled":["gemini-app"]}"#).enabled, [.geminiApp], "the Gemini app's card is another")
     }
 
     func testAnUnknownProviderIsDroppedNotTheWholeList() throws {

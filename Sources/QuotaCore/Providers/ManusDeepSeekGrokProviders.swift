@@ -766,6 +766,7 @@ public enum ProviderRegistry {
         case .deepseek: DeepSeekProvider()
         case .grok: GrokProvider()
         case .antigravity: AntigravityProvider()
+        case .geminiApp: GeminiAppProvider()
         case .qwen: QwenProvider()
         case .alibaba: AlibabaCodingPlanProvider()
         case .volcengine: VolcengineArkProvider()

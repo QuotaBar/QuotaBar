@@ -115,7 +115,9 @@ extension UsageStore {
     // MARK: First launch
 
     /// A fresh install turns on exactly the providers this Mac has a sign-in
-    /// for, after openusage; an upgrade never changes what is on.
+    /// for, after openusage; an upgrade never changes what is on. Gemini is
+    /// left for the owner to turn on: nearly every browser is signed in to
+    /// Google, and that sign-in opens far more than a quota.
     func detectProvidersOnFirstLaunch() {
         guard !experience.providersDetected else { return }
         guard config.wasFreshInstall else {
@@ -124,7 +126,7 @@ extension UsageStore {
         }
         Task { [config] in
             let found = await Task.detached(priority: .utility) {
-                ProviderID.allCases.filter { ProviderRegistry.make($0).isConfigured(config: config) }
+                ProviderID.allCases.filter { $0 != .geminiApp && ProviderRegistry.make($0).isConfigured(config: config) }
             }.value
             if !found.isEmpty {
                 for id in ProviderID.allCases where self.isEnabled(id) != found.contains(id) {

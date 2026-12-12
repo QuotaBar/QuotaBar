@@ -487,6 +487,9 @@ private struct CredentialEditor: View {
                     if id == .zed, store.needsKeychainAuthorization(.zed) {
                         Text(ZedProvider.authorizationHint)
                     }
+                    if id == .geminiApp, store.needsKeychainAuthorization(.geminiApp) {
+                        Text(ClaudeWebSession.authorizationHint)
+                    }
                 }
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)

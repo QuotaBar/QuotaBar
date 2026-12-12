@@ -7,6 +7,10 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ### 2026-12-12
 
+#### Added
+
+- New Gemini app card: the 5-hour and weekly limits for chatting at gemini.google.com, counted apart from Antigravity's. It is read with the browser's Google sign-in, or a Cookie pasted in Settings. It is off until you turn it on in Settings › Providers, and the cookies go to gemini.google.com alone.
+
 #### Changed
 
 - Antigravity's saved sign-in token is no longer used: Google's terms forbid that in third-party software, and breaking them can get Antigravity access suspended. The quota now comes first from the official `agy usage --json` command, which needs Antigravity CLI 1.5.22 or later, then from the Antigravity app while it is open. With neither, the card says what to do. Read through the CLI, the card shows no plan or account.

@@ -14,6 +14,9 @@ import Security
 /// pins the web. The session lives in memory for one request; nothing is
 /// written anywhere, and nothing but the usage figures and the account's
 /// email leaves this file.
+///
+/// The jars are the same for any site, so `GeminiAppProvider` looks in them
+/// for Google's sign-in through `Site.gemini`.
 public enum ClaudeWebSession {
     static let origin = "https://claude.ai"
     /// Cloudflare sits in front of claude.ai and wants a browser-looking agent
@@ -38,19 +41,37 @@ public enum ClaudeWebSession {
 
     /// Whose sign-in a jar is searched for: claude.ai's, or the Claude
     /// Console's at platform.claude.com, which keeps a `sessionKey` of its
-    /// own (`ClaudeConsoleCredits`).
+    /// own (`ClaudeConsoleCredits`); or the Gemini app's.
     struct Site: Sendable, Hashable {
         /// Matched against a cookie's domain, with or without a leading dot.
         let host: String
         /// The Claude app is signed in to claude.ai only.
         let inApp: Bool
+        /// The parent domain whose own cookies the host is sent too. Its
+        /// other subdomains' cookies are theirs and are not read.
+        var parent: String? = nil
+        /// The cookie without which there is no sign-in.
+        var sessionCookie = "sessionKey"
+        /// The cookies read, and nothing but these.
+        var wanted = ClaudeWebSession.wanted
 
         static let claude = Site(host: "claude.ai", inApp: true)
         static let console = Site(host: "platform.claude.com", inApp: false)
+        /// A Google sign-in is kept on google.com for all of its sites.
+        static let gemini = Site(
+            host: "gemini.google.com", inApp: false, parent: "google.com", sessionCookie: "__Secure-1PSID",
+            wanted: ["__Secure-1PSID", "__Secure-1PSIDTS", "__Secure-1PSIDCC", "__Secure-1PAPISID",
+                     "__Secure-3PSID", "__Secure-3PSIDTS", "__Secure-3PSIDCC", "__Secure-3PAPISID",
+                     "SID", "HSID", "SSID", "APISID", "SAPISID", "SIDCC"])
 
         /// The SQL condition on a Chromium (`host_key`) or Firefox (`host`) row.
         func matches(_ column: String) -> String {
-            "(\(column) = '\(host)' or \(column) like '%.\(host)')"
+            let own = "\(column) = '\(host)' or \(column) like '%.\(host)'"
+            return "(\(own)\(parent.map { " or \(column) = '.\($0)'" } ?? ""))"
+        }
+
+        func matches(domain: String) -> Bool {
+            domain == host || domain.hasSuffix("." + host) || parent.map { domain == "." + $0 } ?? false
         }
     }
 
@@ -80,6 +101,7 @@ public enum ClaudeWebSession {
     public static func invalidate() {
         sourcesMemo.store(nil, .claude)
         sourcesMemo.store(nil, .console)
+        sourcesMemo.store(nil, .gemini)
     }
 
     public static var exists: Bool { !sources().isEmpty }
@@ -146,14 +168,14 @@ public enum ClaudeWebSession {
         switch jar {
         case let .chromium(path, _):
             return !withCopy(of: path) {
-                SQLiteRead.rows(inFile: $0, query: "select 1 from cookies where \(site.matches("host_key")) and name = 'sessionKey' limit 1", immutable: false)
+                SQLiteRead.rows(inFile: $0, query: "select 1 from cookies where \(site.matches("host_key")) and name = '\(site.sessionCookie)' limit 1", immutable: false)
             }.isEmpty
         case let .firefox(path):
             return !withCopy(of: path) {
-                SQLiteRead.rows(inFile: $0, query: "select 1 from moz_cookies where \(site.matches("host")) and name = 'sessionKey' limit 1", immutable: false)
+                SQLiteRead.rows(inFile: $0, query: "select 1 from moz_cookies where \(site.matches("host")) and name = '\(site.sessionCookie)' limit 1", immutable: false)
             }.isEmpty
         case let .safari(path):
-            return safariCookies(at: path, host: site.host)["sessionKey"] != nil
+            return safariCookies(at: path, site: site)[site.sessionCookie] != nil
         }
     }
 
@@ -179,8 +201,9 @@ public enum ClaudeWebSession {
 
     struct Session: Sendable {
         let cookies: [String: String]
+        var names = ClaudeWebSession.wanted
         var organization: String? { cookies["lastActiveOrg"] }
-        var header: String { wanted.compactMap { name in cookies[name].map { "\(name)=\($0)" } }.joined(separator: "; ") }
+        var header: String { names.compactMap { name in cookies[name].map { "\(name)=\($0)" } }.joined(separator: "; ") }
     }
 
     enum Lookup: Sendable {
@@ -189,10 +212,10 @@ public enum ClaudeWebSession {
         case missing
     }
 
-    /// The jar's claude.ai cookies, opened. `interactive` lets macOS ask for
+    /// The jar's cookies for `site`, opened. `interactive` lets macOS ask for
     /// the key; a refresh never does.
     static func read(_ source: Source, interactive: Bool, site: Site = .claude) -> Lookup {
-        let names = wanted.map { "'\($0)'" }.joined(separator: ",")
+        let names = site.wanted.map { "'\($0)'" }.joined(separator: ",")
         var cookies: [String: String] = [:]
         switch source.jar {
         case let .firefox(path):
@@ -201,7 +224,7 @@ public enum ClaudeWebSession {
             }
             for row in rows { if let name = row[0], let value = row[1] { cookies[name] = value } }
         case let .safari(path):
-            cookies = safariCookies(at: path, host: site.host).filter { wanted.contains($0.key) }
+            cookies = safariCookies(at: path, site: site).filter { site.wanted.contains($0.key) }
         case let .chromium(path, service):
             let rows = withCopy(of: path) {
                 SQLiteRead.rows(inFile: $0, query: "select name, hex(encrypted_value) from cookies where \(site.matches("host_key")) and name in (\(names))", immutable: false)
@@ -223,7 +246,7 @@ public enum ClaudeWebSession {
                 cookies[name] = value
             }
         }
-        return cookies["sessionKey"] == nil ? .missing : .session(Session(cookies: cookies))
+        return cookies[site.sessionCookie] == nil ? .missing : .session(Session(cookies: cookies, names: site.wanted))
     }
 
     // MARK: Fetch
@@ -391,12 +414,12 @@ public enum ClaudeWebSession {
     /// Safari's `Cookies.binarycookies`: "cook", a big-endian page count and
     /// page sizes, then pages of little-endian cookie records. Reading it needs
     /// Full Disk Access, and without it the file is simply not readable.
-    static func safariCookies(at path: String, host: String = "claude.ai") -> [String: String] {
+    static func safariCookies(at path: String, site: Site = .claude) -> [String: String] {
         guard let file = FileManager.default.contents(atPath: path) else { return [:] }
-        return parseBinaryCookies(file, host: host)
+        return parseBinaryCookies(file, site: site)
     }
 
-    static func parseBinaryCookies(_ file: Data, host: String = "claude.ai") -> [String: String] {
+    static func parseBinaryCookies(_ file: Data, site: Site = .claude) -> [String: String] {
         let bytes = [UInt8](file)
         func be32(_ at: Int) -> Int? {
             guard at >= 0, at + 4 <= bytes.count else { return nil }
@@ -427,7 +450,7 @@ public enum ClaudeWebSession {
                 guard let domainAt = le32(cookie + 16), let nameAt = le32(cookie + 20), let valueAt = le32(cookie + 28),
                       let domain = string(cookie + domainAt), let name = string(cookie + nameAt),
                       let value = string(cookie + valueAt),
-                      domain == host || domain.hasSuffix("." + host)
+                      site.matches(domain: domain)
                 else { continue }
                 out[name] = value
             }

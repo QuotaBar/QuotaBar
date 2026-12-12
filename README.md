@@ -50,10 +50,14 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.8** (2026-11-29) · **31** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.8** (2026-11-29) · **32** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
-<summary><b>2026-12-12</b> · Unreleased · 1 changed</summary>
+<summary><b>2026-12-12</b> · Unreleased · 1 added · 1 changed</summary>
+
+**Added**
+
+- New Gemini app card: the 5-hour and weekly limits for chatting at gemini.google.com, counted apart from Antigravity's. It is read with the browser's Google sign-in, or a Cookie pasted in Settings. It is off until you turn it on in Settings › Providers, and the cookies go to gemini.google.com alone.
 
 **Changed**
 
@@ -112,7 +116,7 @@ Latest release **0.6.8** (2026-11-29) · **31** changes in development · [full 
 
 QuotaBar reads each service from a sign-in you already have and shows what matters: the plan, how much of each window is used, when it resets, and the estimated spend — all read and worked out on your Mac.
 
-- **Signed-in CLIs and apps are read on their own**, with nothing to paste: Codex, Claude, Cursor, Grok, Antigravity, OpenCode Go, Kimi Code, z.ai (via ZCode), MiniMax (via MiniMax Code), Qoder, GitHub Copilot, Windsurf, Kiro, Trae CN, Cline, Kilo Code, Zed, JetBrains AI, Augment, Amp and Factory Droid. A few sign-ins — Qoder's and Grok Bot's — are encrypted with a key macOS asks about once; press **Allow keychain access** and choose Always Allow.
+- **Signed-in CLIs and apps are read on their own**, with nothing to paste: Codex, Claude, Cursor, Grok, Antigravity, OpenCode Go, Kimi Code, z.ai (via ZCode), MiniMax (via MiniMax Code), Qoder, GitHub Copilot, Windsurf, Kiro, Trae CN, Cline, Kilo Code, Zed, JetBrains AI, Augment, Amp and Factory Droid. The Gemini app card uses the browser's Google sign-in and is off until you turn it on. A few sign-ins — Qoder's and Grok Bot's — are encrypted with a key macOS asks about once; press **Allow keychain access** and choose Always Allow.
 - **Paste a key or cookie** for a service with no local sign-in: DeepSeek, OpenRouter, Manus, Qwen, Alibaba, Volcengine, Zhipu GLM, Xiaomi MiMo, SiliconFlow, Warp, Claude Platform and OpenAI API. A provider read by key or cookie can keep several — a company key and a personal one — and its card switches between them.
 
 Services marked *experimental* are built from the providers' own consoles and CLIs and not yet checked against a live account; Settings labels them.

@@ -89,6 +89,23 @@ final class LocalSignInProbeTests: XCTestCase {
         show("antigravity-cli", snapshot)
     }
 
+    /// The Gemini app's limits with the browser's Google sign-in. Quiet unless
+    /// `QUOTABAR_PROBE_KEYCHAIN=1`, which lets macOS ask for the cookie key.
+    func testGeminiAppForReal() async throws {
+        let sources = ClaudeWebSession.sources(.gemini)
+        print("PROBE gemini sign-ins in: \(sources.map(\.name))")
+        let interactive = ProcessInfo.processInfo.environment["QUOTABAR_PROBE_KEYCHAIN"] == "1"
+        for source in sources {
+            switch ClaudeWebSession.read(source, interactive: interactive, site: .gemini) {
+            case .refused: print("PROBE gemini \(source.name): the cookie key needs permission")
+            case .missing: print("PROBE gemini \(source.name): no readable sign-in")
+            case let .session(session):
+                print("PROBE gemini \(source.name): \(session.cookies.count) cookies opened")
+                do { show("gemini-app", try await GeminiAppProvider().read(session)) } catch { print("PROBE gemini \(source.name): \(error)") }
+            }
+        }
+    }
+
     /// MiniMax Code's signed user-info request, for the account under the card.
     func testMiniMaxAccountForReal() async throws {
         let signIn = try XCTUnwrap(MiniMaxCode.signIn())
