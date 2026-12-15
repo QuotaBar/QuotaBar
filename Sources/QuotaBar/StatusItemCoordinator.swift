@@ -84,7 +84,7 @@ final class StatusItemCoordinator: NSObject {
     private func render() {
         guard !celebrating, let store, let item, let button = item.button else { return }
         let stripItems = Self.stripItems(store)
-        let key = "\(store.menuBarIconMode.rawValue)|\(stripItems.map { "\($0.id.rawValue)\($0.percent ?? -1)" })|\(store.meterReading)|\(store.menuBarStyle.rawValue)|\(store.alertLevel)|\(store.meterMode.rawValue)|\(store.isPrivacyMasked)"
+        let key = "\(store.menuBarIconMode.rawValue)|\(stripItems.map { "\($0.id.rawValue)\($0.percent ?? -1)" })|\(store.meterReading)|\(store.menuBarFigures)|\(store.menuBarStyle.rawValue)|\(store.alertLevel)|\(store.meterMode.rawValue)|\(store.isPrivacyMasked)"
         guard key != lastImageKey else { return }
         lastImageKey = key
         switch store.menuBarIconMode {
@@ -106,6 +106,7 @@ final class StatusItemCoordinator: NSObject {
             item.isVisible = true
             button.image = MenuBarIcon.render(
                 reading: store.meterReading,
+                figures: store.menuBarFigures,
                 style: store.menuBarStyle,
                 level: store.alertLevel,
                 mode: store.meterMode)
@@ -126,6 +127,7 @@ final class StatusItemCoordinator: NSObject {
         let style = store.menuBarStyle
         let level = store.alertLevel
         let mode = store.meterMode
+        let figures = store.menuBarFigures
         celebrating = true
         Task { @MainActor [weak self] in
             if !Motion.reduced {
@@ -137,7 +139,11 @@ final class StatusItemCoordinator: NSObject {
                     let t = Double(frame) / Double(frames)
                     let eased = 1 - pow(1 - t, 3)
                     button.image = MenuBarIcon.render(
-                        reading: Self.blend(before, target, eased), style: style, level: level, mode: mode)
+                        reading: Self.blend(before, target, eased),
+                        // A bar or ring per provider: the reset one refills
+                        // with the headline, the rest hold still.
+                        figures: style.showsSeveral ? figures : [],
+                        style: style, level: level, mode: mode)
                     let due = start + 0.9 * t
                     let wait = due - ProcessInfo.processInfo.systemUptime
                     if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }

@@ -40,6 +40,11 @@ let package = Package(
             dependencies: ["QuotaCore", "QuotaCloud"],
             resources: [.copy("Resources/logos"), .copy("Resources/brands"), .copy("Resources/fonts"), .copy("Resources/sounds")],
             swiftSettings: [.swiftLanguageMode(.v5)]),
+        // Run by Claude Code for each hook event QuotaBar registers: passes a
+        // few fields of it to the app's socket. Foundation only, and quick.
+        .executableTarget(
+            name: "QuotaBarHook",
+            swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(
             name: "QuotaCoreTests",
             dependencies: ["QuotaCore", "QuotaModel", "QuotaCloud", "QuotaRelay"],

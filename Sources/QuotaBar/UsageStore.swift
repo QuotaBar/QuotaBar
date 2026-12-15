@@ -41,6 +41,8 @@ final class UsageStore: ObservableObject {
     @Published private(set) var claudeConsoleNeedsAuthorization = false
     /// The browsers' Google sign-in is sealed with a key not read yet.
     @Published private(set) var geminiNeedsAuthorization = false
+    /// The same for Command Code's browser sign-in, when no key is had.
+    @Published private(set) var commandCodeNeedsAuthorization = false
     private var signInWait: Task<Void, Never>?
     /// The browser macOS will not let this app look into, for the cards
     /// whose sign-in may be in it.
@@ -78,6 +80,7 @@ final class UsageStore: ObservableObject {
         case .zed: zedSignInState() == .needsAuthorization && config.credential(for: .zed) == nil
         case .claudePlatform: claudeConsoleNeedsAuthorization && config.credential(for: .claudePlatform) == nil
         case .geminiApp: geminiNeedsAuthorization
+        case .commandCode: commandCodeNeedsAuthorization && config.credential(for: .commandCode) == nil
         default: false
         }
     }
@@ -782,7 +785,7 @@ final class UsageStore: ObservableObject {
     /// Re-evaluates which providers have usable credentials.
     func refreshConfigured() {
         Task { [config] in
-            let (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, locked, grokBot, qoder, cursor) = await Task.detached(priority: .utility) {
+            let (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, commandCode, locked, grokBot, qoder, cursor) = await Task.detached(priority: .utility) {
                 let ready = Set(ProviderID.allCases.filter {
                     ProviderRegistry.make($0).isConfigured(config: config)
                 })
@@ -800,16 +803,18 @@ final class UsageStore: ObservableObject {
                 let console = (names: ClaudeConsoleCredits.detectedNames, sealed: ClaudeConsoleCredits.needsAuthorization())
                 // A card that is off does not have the browser's key tried.
                 let gemini = config.isEnabled(.geminiApp) && GeminiAppProvider.needsAuthorization()
+                let commandCode = config.isEnabled(.commandCode) && !CommandCodeProvider().hasKey(config: config)
+                    && CommandCodeProvider.needsAuthorization()
                 // The Claude page reads the Console's API credit as well.
                 var locked: [ProviderID: String] = [:]
                 for (id, card) in [(ProviderID.claude, ProviderID.claude), (.claudePlatform, .claude),
-                                   (.claudePlatform, .claudePlatform), (.geminiApp, .geminiApp)] where config.isEnabled(card) {
+                                   (.claudePlatform, .claudePlatform), (.geminiApp, .geminiApp), (.commandCode, .commandCode)] where config.isEnabled(card) {
                     locked[id] = ClaudeWebSession.lockedBrowser(for: id, config: config)
                 }
                 let grokBot = GrokBot.sessionState()
                 let qoder = QoderApp.sessionState()
                 let cursor = LocalCredentials.cursorSessionState()
-                return (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, locked, grokBot, qoder, cursor)
+                return (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, commandCode, locked, grokBot, qoder, cursor)
             }.value
             self.configured = ready
             self.signedInLocally = local
@@ -820,6 +825,7 @@ final class UsageStore: ObservableObject {
             if self.claudeConsoleSources != console.names { self.claudeConsoleSources = console.names }
             self.claudeConsoleNeedsAuthorization = console.sealed
             self.geminiNeedsAuthorization = gemini
+            self.commandCodeNeedsAuthorization = commandCode
             if self.lockedBrowsers != locked { self.lockedBrowsers = locked }
             self.grokBotCredential = grokBot
             self.qoderCredential = qoder
@@ -911,7 +917,7 @@ final class UsageStore: ObservableObject {
 
     /// The same, for whichever item `needsKeychainAuthorization(id)` is about.
     func authorizeKeychain(_ id: ProviderID) {
-        let browsers = id == .geminiApp || id == .claudePlatform
+        let browsers = id == .geminiApp || id == .claudePlatform || id == .commandCode
             || (id == .claude && !claudeNeedsAuthorization && !claudeOthersNeedAuthorization)
         guard browsers else { return readAuthorized(id) }
         Task {
@@ -940,6 +946,12 @@ final class UsageStore: ObservableObject {
             }
         case .claudePlatform:
             authorizeClaudeConsole()
+        case .commandCode:
+            Task {
+                _ = await CommandCodeProvider.authorizeAsync()
+                refresh(.commandCode)
+                refreshConfigured()
+            }
         case .geminiApp:
             Task {
                 _ = await GeminiAppProvider.authorizeAsync()
@@ -1370,6 +1382,33 @@ final class UsageStore: ObservableObject {
     func setMenuBarStyle(_ style: MenuBarStyle) {
         menuBarStyle = style
         config.menuBarStyle = style
+    }
+
+    /// The providers the menu bar's bars or rings stand for: the owner's
+    /// pick, kept to those still on, else the first ones on, up to three.
+    var menuBarProviders: [ProviderID] {
+        let on = displayProviders(enabled)
+        let picked = experience.menuBarProviderIDs.filter(on.contains)
+        return Array((picked.isEmpty ? on : picked).prefix(MenuBarStyle.maxProviders))
+    }
+
+    /// Their used percentages, in the same order.
+    var menuBarFigures: [Double?] {
+        menuBarProviders.map { headlinePercent(for: $0) }
+    }
+
+    /// Adds a provider to the menu bar's bars, or takes it off. One always
+    /// stays, and a fourth waits for one of the three to go.
+    func toggleMenuBarProvider(_ id: ProviderID) {
+        var list = menuBarProviders
+        if let index = list.firstIndex(of: id) {
+            guard list.count > 1 else { return }
+            list.remove(at: index)
+        } else {
+            guard list.count < MenuBarStyle.maxProviders else { return }
+            list.append(id)
+        }
+        updateExperience { $0.menuBarProviders = list.map(\.rawValue) }
     }
 
     func setMenuBarIconMode(_ mode: MenuBarIconMode) {

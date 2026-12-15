@@ -290,38 +290,13 @@ final class MenuBarStyleTests: XCTestCase {
         L10n.override = .en
     }
 
-    func testSteppedStylesDeclareTheirResolution() {
-        XCTAssertEqual(MenuBarStyle.grid.steps, 9)
-        XCTAssertEqual(MenuBarStyle.segments.steps, 5)
-        XCTAssertEqual(MenuBarStyle.columns.steps, 4)
+    func testTheRingIsTheDefault() {
+        XCTAssertEqual(QuotaConfig().menuBarStyle, .ring)
     }
 
-    func testContinuousStylesDeclareNoSteps() {
-        for style in [MenuBarStyle.bar, .ring, .percent, .battery, .gauge, .ticks] {
-            XCTAssertNil(style.steps, "\(style) should be continuous")
-        }
-    }
-
-    func testDefaultSeparatesTheHorizons() {
-        // Asserted by property, not by name: the default may change, but it
-        // must not collapse the two horizons into one figure.
-        XCTAssertTrue(
-            QuotaConfig().menuBarStyle.showsBothHorizons,
-            "the default must not collapse the horizons")
-    }
-
-    func testExactlyTheTwoDualStylesSeparateTheHorizons() {
-        let dualStyles: Set<MenuBarStyle> = [.dual, .dualBar]
-        for style in MenuBarStyle.allCases {
-            XCTAssertEqual(
-                style.showsBothHorizons, dualStyles.contains(style),
-                "\(style) horizon handling")
-        }
-    }
-
-    func testDualBarIsContinuousAndDualCellsIsStepped() {
-        XCTAssertNil(MenuBarStyle.dualBar.steps, "bars read as a proportion")
-        XCTAssertEqual(MenuBarStyle.dual.steps, 5, "cells are countable")
+    func testOnlyBarsAndRingsDrawSeveralProviders() {
+        XCTAssertEqual(MenuBarStyle.allCases.filter(\.showsSeveral), [.bars, .rings])
+        XCTAssertEqual(MenuBarStyle.maxProviders, 3)
     }
 
     func testAllStylesRoundTripThroughConfig() throws {
@@ -334,10 +309,24 @@ final class MenuBarStyleTests: XCTestCase {
     }
 
     func testAnExistingPreferenceIsNotOverriddenByTheNewDefault() throws {
-        // Someone who already picked "bar" keeps it; only fresh installs get
-        // the new default.
-        let existing = Data(#"{"enabled":["codex"],"menuBarStyle":"bar"}"#.utf8)
-        XCTAssertEqual(try JSONDecoder().decode(QuotaConfig.self, from: existing).menuBarStyle, .bar)
+        // Someone who already picked the bars keeps them.
+        let existing = Data(#"{"enabled":["codex"],"menuBarStyle":"bars"}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(QuotaConfig.self, from: existing).menuBarStyle, .bars)
+    }
+
+    func testARetiredStyleBecomesTheRing() throws {
+        for retired in ["bar", "dualBar", "dual", "grid", "segments", "columns", "battery", "gauge", "ticks"] {
+            let old = Data(#"{"enabled":["codex"],"menuBarStyle":"\#(retired)"}"#.utf8)
+            XCTAssertEqual(try JSONDecoder().decode(QuotaConfig.self, from: old).menuBarStyle, .ring, retired)
+        }
+    }
+
+    func testMenuBarProvidersKeepTheirOrderAndStopAtThree() throws {
+        var prefs = ExperiencePrefs()
+        prefs.menuBarProviders = ["cursor", "nope", "claude", "codex", "kimi"]
+        XCTAssertEqual(prefs.menuBarProviderIDs, [.cursor, .claude, .codex])
+        let decoded = try JSONDecoder().decode(ExperiencePrefs.self, from: JSONEncoder().encode(prefs))
+        XCTAssertEqual(decoded.menuBarProviders, prefs.menuBarProviders)
     }
 
     func testUnknownStyleFromAFutureVersionFallsBack() throws {

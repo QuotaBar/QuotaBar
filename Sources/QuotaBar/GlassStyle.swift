@@ -4,7 +4,7 @@ import QuotaCore
 
 // MARK: - Liquid Glass
 
-/// The settings window is the one surface that opts into Liquid Glass.
+/// Glass for the settings window's cards and controls.
 ///
 /// `glassEffect` ships in macOS 26 and the deployment target is macOS 14, so
 /// every call site goes through here rather than scattering `if #available`
@@ -12,15 +12,8 @@ import QuotaCore
 /// specular hairline, which is a different look but the same visual weight —
 /// the layout does not shift between the two.
 ///
-/// Scope is deliberate. The menu panel, the edge dock and its callout, the
-/// notch island and the desktop widget stay on the flat `Design` surfaces:
-/// they sit over arbitrary wallpaper and have to carry their own contrast,
-/// and glass there puts the user's wallpaper behind the numbers the app
-/// exists to show. Glass on the dock was tried and rejected — a black tint
-/// only colours the glass (74% white over a white window), an ink overlay
-/// on top of it still read as grey, and the owner wanted black. A settings
-/// window is always over the desktop *and* always in front, so it can afford
-/// glass.
+/// The surfaces over the wallpaper — menu panel, island, dock and its
+/// callout, desktop cards — use `SurfaceBackdrop` below instead.
 @available(macOS 26.0, *)
 private struct LiquidGlassSurface: ViewModifier {
     let radius: CGFloat

@@ -25,6 +25,9 @@ jobs:
           xcodebuild -version
           swift --version
 
+      - name: Project rules
+        run: python3 Scripts/lint_rules.py
+
       - name: Build
         run: swift build -c release
 

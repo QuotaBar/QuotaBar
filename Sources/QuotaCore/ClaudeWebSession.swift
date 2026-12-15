@@ -64,6 +64,11 @@ public enum ClaudeWebSession {
                      "__Secure-3PSID", "__Secure-3PSIDTS", "__Secure-3PSIDCC", "__Secure-3PAPISID",
                      "SID", "HSID", "SSID", "APISID", "SAPISID", "SIDCC"])
 
+        /// better-auth's session cookie; a bare token pasted goes by this name.
+        static let commandCode = Site(
+            host: "commandcode.ai", inApp: false, sessionCookie: "__Secure-commandcode_prod_.session_token",
+            wanted: ["__Secure-commandcode_prod_.session_token"])
+
         /// The SQL condition on a Chromium (`host_key`) or Firefox (`host`) row.
         func matches(_ column: String) -> String {
             let own = "\(column) = '\(host)' or \(column) like '%.\(host)'"
@@ -109,6 +114,7 @@ public enum ClaudeWebSession {
         case .claude: .claude
         case .claudePlatform: .console
         case .geminiApp: .gemini
+        case .commandCode: .commandCode
         default: nil
         }
     }
@@ -118,6 +124,7 @@ public enum ClaudeWebSession {
     public static func lockedBrowser(for id: ProviderID, config: ConfigStore) -> String? {
         guard let site = site(for: id), sources(site).isEmpty else { return nil }
         if id == .claude, !ClaudeProvider.couldUseWeb(config) { return nil }
+        if id == .commandCode, CommandCodeProvider().hasKey(config: config) { return nil }
         return lockedBrowsers().first?.name
     }
 
@@ -156,6 +163,7 @@ public enum ClaudeWebSession {
         sourcesMemo.store(nil, .claude)
         sourcesMemo.store(nil, .console)
         sourcesMemo.store(nil, .gemini)
+        sourcesMemo.store(nil, .commandCode)
     }
 
     public static var exists: Bool { !sources().isEmpty }

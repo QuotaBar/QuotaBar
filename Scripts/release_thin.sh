@@ -47,6 +47,9 @@ thin() {
   ditto "$APP" "$app"
   lipo -thin "$arch" "$app/Contents/MacOS/QuotaBar" -output "$work/QuotaBar"
   mv "$work/QuotaBar" "$app/Contents/MacOS/QuotaBar"
+  lipo -thin "$arch" "$app/Contents/MacOS/QuotaBarHook" -output "$work/QuotaBarHook"
+  mv "$work/QuotaBarHook" "$app/Contents/MacOS/QuotaBarHook"
+  codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$app/Contents/MacOS/QuotaBarHook"
   # 通用包装订的公证凭证属于原来的签名，留着只会让验证对不上。
   rm -f "$app/Contents/CodeResources"
   # The universal build's own entitlements: with iCloud they name the team

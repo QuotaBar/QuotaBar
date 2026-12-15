@@ -72,7 +72,7 @@ public struct QuotaConfig: Codable, Sendable, Equatable {
     public init(
         enabled: [ProviderID] = [.codex, .claude],
         refreshMinutes: Int = 5,
-        menuBarStyle: MenuBarStyle = .dualBar,
+        menuBarStyle: MenuBarStyle = .ring,
         menuBarIconMode: MenuBarIconMode = .meter,
         meterMode: MeterMode = .remaining,
         meterStyle: MeterStyle = .stepped,

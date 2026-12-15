@@ -45,7 +45,7 @@ struct SpendCardView: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ink.opacity(0.05)))
+        .background(PanelCardBackground())
         .contextMenu {
             if !forExport {
                 Button(L10n.t("Print Receipt…", "打印小票…")) { ReceiptStudio.open(store: store) }

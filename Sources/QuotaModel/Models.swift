@@ -21,51 +21,32 @@ public enum Presentation: String, Codable, CaseIterable, Identifiable, Sendable 
 // MARK: - Menu bar icon styles
 
 public enum MenuBarStyle: String, Codable, CaseIterable, Identifiable, Sendable {
-    case bar
     case ring
-    case columns
+    /// One bar for each provider picked for the menu bar, up to three,
+    /// stacked like the app's own mark.
+    case bars
+    /// One ring for each provider picked, up to three, one inside the next.
+    case rings
     case percent
-    /// Discrete styles: the gradations are countable, so the reading is exact
-    /// rather than estimated off a continuous fill.
-    case dual
-    case dualBar
-    case segments
-    case grid
-    case battery
-    case gauge
-    case ticks
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
-        case .bar: L10n.t("Bar", "横条")
         case .ring: L10n.t("Ring", "圆环")
-        case .columns: L10n.t("Columns", "柱形")
+        case .bars: L10n.t("Bars", "数据条")
+        case .rings: L10n.t("Rings", "同心圆环")
         case .percent: L10n.t("Percent", "数字")
-        case .dual: L10n.t("Dual cells", "双层分段")
-        case .dualBar: L10n.t("Dual bars", "双层横条")
-        case .segments: L10n.t("Segments", "分段")
-        case .grid: L10n.t("Grid", "九宫格")
-        case .battery: L10n.t("Battery", "电量")
-        case .gauge: L10n.t("Gauge", "仪表")
-        case .ticks: L10n.t("Scale", "刻度")
         }
     }
 
-    /// True when the glyph draws the short and long horizons as separate
-    /// meters rather than collapsing them into one figure.
-    public var showsBothHorizons: Bool { self == .dual || self == .dualBar }
+    /// True when the glyph draws a meter for each provider picked, rather
+    /// than one figure for all of them.
+    public var showsSeveral: Bool { self == .bars || self == .rings }
 
-    /// How many steps the glyph resolves. `nil` means continuous.
-    public var steps: Int? {
-        switch self {
-        case .dual, .segments: 5
-        case .grid: 9
-        case .columns: 4
-        case .dualBar, .bar, .ring, .percent, .battery, .gauge, .ticks: nil
-        }
-    }
+    /// The most providers a several-meter glyph draws: past three, a 22pt
+    /// menu bar has no room for a mark that can still be read.
+    public static let maxProviders = 3
 }
 
 // MARK: - What the meter fills with
@@ -313,6 +294,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     case amp
     case factory
     case nous
+    case commandCode = "commandcode"
 
     public var id: String { rawValue }
 
@@ -331,7 +313,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     public var isExperimental: Bool {
         switch self {
         case .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .windsurf, .kiro: true
-        case .claudePlatform, .openai, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory, .nous: true
+        case .claudePlatform, .openai, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory, .nous, .commandCode: true
         default: false
         }
     }
@@ -374,6 +356,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .amp: "Amp"
         case .factory: "Factory Droid"
         case .nous: "Nous Portal"
+        case .commandCode: "Command Code"
         }
     }
 
@@ -417,6 +400,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .amp: "bolt.circle"
         case .factory: "gearshape.2"
         case .nous: "atom"
+        case .commandCode: "command"
         }
     }
 
@@ -458,6 +442,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .amp: "F34E3F"
         case .factory: "FF6B35"
         case .nous: "7C5CFF"
+        case .commandCode: "A374F0"
         }
     }
 
@@ -499,6 +484,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .amp: URL(string: "https://ampcode.com/settings")
         case .factory: URL(string: "https://app.factory.ai/settings/billing")
         case .nous: URL(string: "https://portal.nousresearch.com")
+        case .commandCode: URL(string: "https://commandcode.ai/studio")
         }
     }
 
@@ -587,6 +573,8 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
             return L10n.t("Automatic if FACTORY_API_KEY is set in ~/.factory/.env. Or paste a Factory API key (app.factory.ai → Settings → API Keys), or a Cookie or Authorization header from app.factory.ai; something pasted is used first.", "~/.factory/.env 里设有 FACTORY_API_KEY 时自动读取。或粘贴 Factory API Key（app.factory.ai → Settings → API Keys），或 app.factory.ai 的 Cookie 头或 Authorization 头；粘贴的凭据优先使用。")
         case .nous:
             return L10n.t("Automatic if Hermes Agent is signed in to Nous Portal (`hermes auth add nous`). Or paste a Nous Portal access token; it lasts about an hour.", "已用 Hermes Agent 登录 Nous Portal（`hermes auth add nous`）时自动读取。或粘贴 Nous Portal 访问令牌，有效期约一小时。")
+        case .commandCode:
+            return L10n.t("Automatic if the Command Code CLI is signed in (`cmd login`), or commandcode.ai is signed in in a browser. Or paste an API key (Command Code Studio → API keys) or a commandcode.ai Cookie header; something pasted is used first.", "已登录 Command Code CLI（`cmd login`）或在浏览器里登录 commandcode.ai 时自动读取。或粘贴 API Key（Command Code Studio → API keys）或 commandcode.ai 的 Cookie 头；粘贴的凭据优先使用。")
         case .volcengine, .windsurf, .kiro, .jetbrains:
             return nil
         }
@@ -635,6 +623,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .factory: return L10n.t("Paste a Factory API key in Settings, or put FACTORY_API_KEY=… in ~/.factory/.env.", "在设置里粘贴 Factory API Key，或在 ~/.factory/.env 里写入 FACTORY_API_KEY=…。")
         case .geminiApp: return L10n.t("Sign in at gemini.google.com in Chrome, Edge, Brave, Arc, Firefox or Safari.", "在 Chrome、Edge、Brave、Arc、Firefox 或 Safari 里登录 gemini.google.com。")
         case .nous: return L10n.t("Sign in with Hermes Agent (`hermes auth add nous`). Its token lasts an hour; any `hermes` run renews it.", "用 Hermes Agent 登录（`hermes auth add nous`）。令牌有效期一小时，运行任意 `hermes` 命令即可续期。")
+        case .commandCode: return L10n.t("Run `cmd login` with the Command Code CLI, sign in at commandcode.ai in a browser, or paste an API key in Settings.", "用 Command Code CLI 运行 `cmd login`，或在浏览器里登录 commandcode.ai，或在设置里粘贴 API Key。")
         default: return credentialHint ?? ""
         }
     }

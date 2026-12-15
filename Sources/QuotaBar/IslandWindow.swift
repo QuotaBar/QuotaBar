@@ -175,6 +175,13 @@ final class IslandCoordinator {
         layout(expanded: false, animated: true)
     }
 
+    /// Opens the island for a few seconds on a task that just finished or
+    /// needs the owner — unless it is already open.
+    func peekForTask() {
+        guard panel != nil, !expanded else { return }
+        bridge.peek &+= 1
+    }
+
     /// Opens the island for a few seconds when a tracked window newly
     /// crosses its warning line — unless it is already open.
     func noteSeverity(_ severity: AlertLevel, enabled: Bool) {
@@ -374,6 +381,11 @@ final class IslandCoordinator {
         let slots = store.islandSlots
         // A screen with no notch is laid out around the virtual one.
         let notch = stripMetrics()
+        if expanded, store.experience.islandMode == .tasks {
+            return NSSize(
+                width: IslandPanelLayout.width(notchWidth: notch.notchWidth),
+                height: IslandTaskLayout.height(tasks: TaskCenter.shared.tasks, notch: notch.height))
+        }
         if expanded {
             // Rows per column: the left column is the fuller one.
             let rows = min(slots, max(1, store.islandProviders.count))
@@ -492,6 +504,9 @@ struct IslandView: View {
                     // what kept a core busy (issue #5).
                     ambient: !expanded,
                     sweeping: !expanded && !bridge.occluded && !Motion.reduced && sweepWanted)
+                    // Open, the glow is off: a ring of light round the
+                    // panel was just noise.
+                    .opacity(expanded ? 0 : 1)
             }
             // The flash is light on the outline too: Glow off means no
             // coloured outline at all, not a dimmer one.
@@ -499,7 +514,13 @@ struct IslandView: View {
                 LowQuotaFlash(shape: silhouette, color: Palette.alert(lowQuota), animating: !bridge.occluded)
                     .transition(.opacity)
             }
+            // Open, the shell is glass under a black top that still merges
+            // with the notch; closed, it is the notch, black. The black
+            // crossfades rather than switching, so neither end pops.
             silhouette.fill(Color.black)
+            silhouette.fill(Color.black)
+                .opacity(expanded ? 0 : 1)
+                .animation(Motion.animation(.easeInOut(duration: 0.25)), value: expanded)
             if expanded {
                 // The panel is its full size from the first frame, whatever
                 // it is offered, so a clip on the panel itself cuts nothing.
@@ -509,7 +530,13 @@ struct IslandView: View {
                 // still small.
                 Color.clear
                     .overlay(alignment: .top) {
-                        IslandPanel(store: store, notch: IslandCoordinator.stripMetrics(), bridge: bridge)
+                        Group {
+                            if store.experience.islandMode == .tasks {
+                                IslandTaskPanel(store: store, center: TaskCenter.shared, notch: IslandCoordinator.stripMetrics())
+                            } else {
+                                IslandPanel(store: store, notch: IslandCoordinator.stripMetrics(), bridge: bridge)
+                            }
+                        }
                             .opacity(contentVisible ? 1 : 0)
                             .offset(y: contentVisible ? 0 : -8)
                             .allowsHitTesting(contentVisible)
@@ -673,11 +700,13 @@ struct IslandView: View {
 
     /// Flat against the screen's top edge, 14pt at the bottom corners — the
     /// notch's own curve, and codex-island's.
+    static let radius: CGFloat = 14
+
     private var silhouette: UnevenRoundedRectangle {
         UnevenRoundedRectangle(
             topLeadingRadius: 0,
-            bottomLeadingRadius: 14,
-            bottomTrailingRadius: 14,
+            bottomLeadingRadius: Self.radius,
+            bottomTrailingRadius: Self.radius,
             topTrailingRadius: 0,
             style: .continuous)
     }

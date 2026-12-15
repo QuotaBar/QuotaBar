@@ -251,12 +251,74 @@ final class ServiceStatusTests: XCTestCase {
     func testPagesArePinned() {
         XCTAssertEqual(
             StatusPages.supported,
-            [.codex, .claude, .cursor, .kimi, .minimax, .antigravity, .manus, .deepseek, .copilot, .windsurf, .claudePlatform, .openai])
+            [.codex, .claude, .cursor, .kimi, .minimax, .antigravity, .manus, .deepseek, .copilot, .windsurf, .claudePlatform,
+             .openai, .kilo, .zed, .warp, .augment, .amp, .factory, .nous])
         for id in StatusPages.supported {
             XCTAssertEqual(StatusPages.page(for: id)?.scheme, "https")
         }
         XCTAssertNil(StatusPages.page(for: .grok))
         XCTAssertNil(StatusPages.page(for: .zai))
+    }
+
+    /// Kilo's page reads "maintenance" for a Fly.io window its own services
+    /// ride out; the coding badge follows the gateway and the platform.
+    func testKiloFollowsItsOwnServicesNotItsHosts() throws {
+        let json = """
+        {"status":{"indicator":"maintenance","description":"Service Under Maintenance"},"incidents":[],
+         "components":[
+          {"id":"a","name":"Kilo AI Gateway","status":"operational","showcase":true},
+          {"id":"b","name":"Kilo Cloud Platform (app.kilo.ai)","status":"operational","showcase":true},
+          {"id":"c","name":"Fly.io Machines API","status":"under_maintenance"}]}
+        """
+        let status = try StatusPages.parse(Data(json.utf8), page: page, focus: StatusPages.focusComponentNames(for: .kilo))
+        XCTAssertEqual(status.level, .operational)
+        XCTAssertEqual(status.focus, ["Kilo AI Gateway", "Kilo Cloud Platform (app.kilo.ai)"])
+    }
+
+    private let zedComponents = """
+    {"components":[
+     {"id":"agent","name":"Agent","status":"OPERATIONAL","group":null},
+     {"id":"zed","name":"Zed","status":"OPERATIONAL","group":null},
+     {"id":"collab","name":"Collaboration","status":"OPERATIONAL","group":{"id":"zed","name":"Zed"}},
+     {"id":"predict","name":"Edit Prediction","status":"PARTIALOUTAGE","group":{"id":"zed","name":"Zed"}}]}
+    """
+
+    func testInstatusBandsComeFromTheComponents() throws {
+        let status = try StatusPages.parseInstatus(
+            summary: Data(#"{"page":{"name":"Zed","status":"HASISSUES"}}"#.utf8),
+            components: Data(zedComponents.utf8), page: page, focus: StatusPages.focusComponentNames(for: .zed))
+        XCTAssertEqual(status.level, .major)
+        XCTAssertEqual(status.focus, ["Agent", "Edit Prediction"])
+        // The group is not a component of its own.
+        XCTAssertFalse(status.components.contains { $0.name == "Zed" })
+    }
+
+    func testInstatusUpIsOperational() throws {
+        let healthy = zedComponents.replacingOccurrences(of: "PARTIALOUTAGE", with: "OPERATIONAL")
+        let status = try StatusPages.parseInstatus(
+            summary: Data(#"{"page":{"name":"Zed","status":"UP"}}"#.utf8),
+            components: Data(healthy.utf8), page: page)
+        XCTAssertEqual(status.level, .operational)
+        XCTAssertThrowsError(try StatusPages.parseInstatus(
+            summary: Data(#"{"page":{}}"#.utf8), components: Data(healthy.utf8), page: page))
+    }
+
+    func testBetterStackOpenReportOnTheFocus() throws {
+        let json = """
+        {"data":{"id":"1","type":"status_page","attributes":{"aggregate_state":"degraded"}},
+         "included":[
+          {"id":"10","type":"status_page_resource","attributes":{"public_name":"Inference availability","status":"degraded"}},
+          {"id":"11","type":"status_page_resource","attributes":{"public_name":"Paid inference success","status":"operational"}},
+          {"id":"12","type":"status_page_resource","attributes":{"public_name":"Portal","status":"operational"}},
+          {"id":"20","type":"status_report","attributes":{"title":"Old outage","aggregate_state":"resolved"}},
+          {"id":"21","type":"status_report","attributes":{"title":"Inference availability degraded","aggregate_state":"degraded"}}]}
+        """
+        let status = try StatusPages.parseBetterStack(
+            Data(json.utf8), page: page, focus: StatusPages.focusComponentNames(for: .nous))
+        XCTAssertEqual(status.level, .minor)
+        XCTAssertEqual(status.description, "Inference availability degraded")
+        XCTAssertEqual(status.components.map(\.name), ["Inference availability", "Paid inference success", "Portal"])
+        XCTAssertThrowsError(try StatusPages.parseBetterStack(Data(#"{"data":{}}"#.utf8), page: page))
     }
 
     func testGoogleCloudOpenIncidentOnGemini() throws {

@@ -7,6 +7,7 @@ import QuotaCore
 struct AppearancePane: View {
     @ObservedObject var store: UsageStore
     @ObservedObject private var themes = ThemeStore.shared
+    @ObservedObject private var materials = MaterialStore.shared
 
     var body: some View {
         SettingsCard(
@@ -27,7 +28,13 @@ struct AppearancePane: View {
                 MenuBarStylePicker(
                     selection: store.menuBarStyle,
                     mode: store.meterMode,
+                    figures: store.menuBarFigures,
                     onSelect: { store.setMenuBarStyle($0) })
+                if store.menuBarStyle.showsSeveral {
+                    SettingRow(L10n.t("Providers", "显示服务商")) {
+                        MenuBarProviderPicker(store: store)
+                    }
+                }
             case .text, .logo, .hidden:
                 EmptyView()
             }
@@ -76,6 +83,15 @@ struct AppearancePane: View {
                 isOn: Binding(
                     get: { store.experience.reduceMotion },
                     set: { value in store.updateExperience { $0.reduceMotion = value } }))
+        }
+
+        SettingsCard(L10n.t("Material", "材质")) {
+            SettingRow(L10n.t("Notch island buttons", "刘海岛按钮")) {
+                GlassSegmented(
+                    options: SurfaceMaterial.allCases.map { (value: $0, label: $0.displayName) },
+                    selection: materials.material,
+                    onSelect: { materials.material = $0 })
+            }
         }
 
         SettingsCard(
@@ -133,10 +149,12 @@ extension AppearancePane {
 }
 
 /// Shows each style as its own glyph at a mid level, so the choice is made on
-/// what it will actually look like in the menu bar.
+/// what it will actually look like in the menu bar; the bars and rings with
+/// the providers picked for them.
 struct MenuBarStylePicker: View {
     let selection: MenuBarStyle
     let mode: MeterMode
+    var figures: [Double?] = []
     let onSelect: (MenuBarStyle) -> Void
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: Design.space2), count: 4)
@@ -148,17 +166,16 @@ struct MenuBarStylePicker: View {
                     onSelect(style)
                 } label: {
                     VStack(spacing: Design.space1) {
-                        // 34% used, so a stepped glyph shows a partial reading
-                        // rather than an all-or-nothing one.
-                        Image(nsImage: MenuBarIcon.render(percent: 34, style: style, mode: mode))
+                        // 34% used, so the glyph shows a partial reading
+                        // rather than an empty or a full one.
+                        Image(nsImage: MenuBarIcon.render(
+                            reading: MeterReading(long: 34),
+                            figures: style.showsSeveral ? sample : [],
+                            style: style, mode: mode))
                             .frame(height: 22)
                         Text(style.displayName)
                             .font(.system(size: 10))
                             .lineLimit(1)
-                        Text(style.steps.map { L10n.t("\($0) steps", "\($0) 格") }
-                            ?? L10n.t("continuous", "连续"))
-                            .font(.system(size: 9))
-                            .foregroundStyle(style == selection ? Design.ink.opacity(0.7) : .secondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Design.space2)
@@ -171,5 +188,99 @@ struct MenuBarStylePicker: View {
                 .help(style.displayName)
             }
         }
+    }
+
+    /// As many meters as there are providers picked, at levels that tell
+    /// them apart even before the first reading.
+    private var sample: [Double?] {
+        let levels: [Double] = [34, 72, 8]
+        return Array(levels.prefix(max(1, figures.count))).map { $0 }
+    }
+}
+
+/// The providers the bars or rings stand for: each one on is a chip, the
+/// picked ones lit with their place in the stack, up to three.
+struct MenuBarProviderPicker: View {
+    @ObservedObject var store: UsageStore
+
+    var body: some View {
+        let picked = store.menuBarProviders
+        WrapLayout(spacing: Design.space1) {
+            ForEach(store.displayProviders(store.enabled), id: \.self) { id in
+                let place = picked.firstIndex(of: id)
+                Button {
+                    store.toggleMenuBarProvider(id)
+                } label: {
+                    HStack(spacing: 4) {
+                        if let place {
+                            Text("\(place + 1)")
+                                .font(.system(size: 9, weight: .bold).monospacedDigit())
+                        }
+                        ProviderGlyph(id: id, size: 12, ink: place != nil)
+                        Text(id.displayName)
+                            .font(.system(size: 11, weight: .medium))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule().fill(place != nil ? Design.accent : Design.surfaceStrong))
+                    .foregroundStyle(place != nil ? Design.ink : Color.primary)
+                    .opacity(place == nil && picked.count >= MenuBarStyle.maxProviders ? 0.45 : 1)
+                }
+                .buttonStyle(TileButtonStyle())
+                .help(id.displayName)
+            }
+        }
+    }
+}
+
+/// Lays its children out in rows, starting a new row when the next one
+/// would not fit, right-aligned like the controls beside it.
+struct WrapLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(for: subviews, width: proposal.width ?? .infinity)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(for: subviews, width: bounds.width) {
+            var x = bounds.maxX - row.width
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: .unspecified)
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func rows(for subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let needed = row.indices.isEmpty ? size.width : row.width + spacing + size.width
+            if needed > width, !row.indices.isEmpty {
+                rows.append(row)
+                row = Row()
+            }
+            row.width = row.indices.isEmpty ? size.width : row.width + spacing + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+        }
+        if !row.indices.isEmpty { rows.append(row) }
+        return rows
     }
 }

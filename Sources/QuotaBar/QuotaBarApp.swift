@@ -302,6 +302,11 @@ final class Coordinators {
             self.sync(store: store)
         }
         status.start(store: store)
+        TaskCenter.shared.onLayoutChange = { [weak self] in self?.island.relayout() }
+        TaskCenter.shared.onAttention = { [weak self, weak store] in
+            guard let self, let store, store.experience.islandAutoPeek else { return }
+            self.island.peekForTask()
+        }
         store.onResets = { [weak self, weak store] events, before in
             guard let self, let store else { return }
             self.status.playReset(from: before)
@@ -325,6 +330,12 @@ final class Coordinators {
         }
     }
 
+    /// The task engine runs only while there is a task view to feed.
+    private func syncTasks(store: UsageStore) {
+        TaskCenter.shared.setRunning(
+            store.showsIsland && store.experience.islandMode == .tasks && !store.isPrivacyMasked)
+    }
+
     /// The island and the dock follow their own switches and can be on
     /// together; the menu-bar item stays regardless, as the settings entry
     /// point.
@@ -343,6 +354,7 @@ final class Coordinators {
                 surfaces = nil
                 widgetRevision = -1
             }
+            syncTasks(store: store)
         }
         if store.experienceRevision != experienceRevision {
             experienceRevision = store.experienceRevision
@@ -353,11 +365,13 @@ final class Coordinators {
             LocalAPIServer.shared.apply(enabled: store.experience.localAPI, store: store)
             // Marks only at rest, or the figures too: the strip's width.
             island.relayout()
+            syncTasks(store: store)
         }
         guard !privacyMasked else { return }
         island.noteSeverity(store.islandSeverity, enabled: store.experience.islandAutoPeek)
         if surfaces?.island != store.showsIsland || surfaces?.dock != store.showsDock {
             surfaces = (store.showsIsland, store.showsDock)
+            syncTasks(store: store)
             island.sync(store: store)
             dock.sync(store: store)
             widget.sync(store: store)

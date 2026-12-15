@@ -97,7 +97,8 @@ struct PanelBackground: View {
     let theme: PanelTheme
 
     var body: some View {
-        RoundedRectangle(cornerRadius: theme.panelRadius, style: .continuous).fill(theme.base)
+        RoundedRectangle(cornerRadius: theme.panelRadius, style: .continuous)
+            .fill(theme.base)
     }
 }
 

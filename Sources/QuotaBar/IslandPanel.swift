@@ -76,6 +76,7 @@ extension EnvironmentValues {
 /// the wordmark; the footer the settings gear, the chart and meter chips, the
 /// page dots, and the sync state with a refresh button.
 struct IslandPanel: View {
+    private let glass = GlassMode()
     @ObservedObject var store: UsageStore
     let notch: IslandCoordinator.NotchMetrics?
     @ObservedObject var bridge: IslandCoordinator.Bridge
@@ -353,7 +354,7 @@ struct IslandPanel: View {
             // the switches and the sync note measure.
             HStack(spacing: 10) {
                 HStack(spacing: 10) {
-                    CalloutButton(symbol: "gearshape", help: L10n.t("Settings", "设置")) {
+                    CalloutButton(symbol: "gearshape", help: L10n.t("Settings", "设置"), raised: glass.isOn) {
                         SettingsWindow.open()
                     }
                     // Quick switches, each a chip that names its current state:
@@ -445,7 +446,7 @@ private extension IslandPanel {
                 .frame(width: 22, height: 22)
                 .help(L10n.t("Refreshing everything…", "正在全部刷新…"))
         } else {
-            CalloutButton(symbol: "arrow.clockwise", help: L10n.t("Refresh now", "立即刷新")) {
+            CalloutButton(symbol: "arrow.clockwise", help: L10n.t("Refresh now", "立即刷新"), raised: glass.isOn) {
                 store.forceRefreshAll()
             }
         }
@@ -474,10 +475,16 @@ private extension IslandPanel {
         Text(label.uppercased())
             .font(.system(size: 9, weight: .bold, design: .monospaced))
             .tracking(0.8)
-            .foregroundStyle(.white.opacity(0.6))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 3).fill(.white.opacity(0.06)))
+            .foregroundStyle(.white.opacity(glass.isOn ? 0.85 : 0.6))
+            .padding(.horizontal, glass.isOn ? 8 : 6)
+            .padding(.vertical, glass.isOn ? 4 : 3)
+            .background {
+                if glass.isOn {
+                    GlassKey(shape: Capsule())
+                } else {
+                    RoundedRectangle(cornerRadius: 3).fill(.white.opacity(0.06))
+                }
+            }
             .contentShape(Rectangle())
             .onTapGesture(perform: action)
             .help(help)

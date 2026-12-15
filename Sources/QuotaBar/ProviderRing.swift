@@ -157,8 +157,7 @@ struct ProviderCallout: View {
         .padding(Design.space3)
         .frame(width: detail ? EdgeDockCoordinator.detailWidth : EdgeDockCoordinator.calloutWidth, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: Design.radiusCard + 2, style: .continuous)
-                .fill(Color.black))
+            RoundedRectangle(cornerRadius: Design.radiusCard + 2, style: .continuous).fill(Color.black))
         .environment(\.colorScheme, .dark)
     }
 
@@ -485,15 +484,19 @@ struct CalloutButton: View {
     /// nil, the glyph is drawn at the text size, as everywhere else.
     var glyphSide: CGFloat? = nil
     var box: CGFloat = 22
+    /// Drawn as a raised glass key, on the glass island.
+    var raised = false
     let action: () -> Void
     @State private var hovering = false
     @State private var pressed = false
 
-    init(symbol: String, help: String, glyphSide: CGFloat? = nil, box: CGFloat = 22, action: @escaping () -> Void) {
+    init(symbol: String, help: String, glyphSide: CGFloat? = nil, box: CGFloat = 22, raised: Bool = false,
+         action: @escaping () -> Void) {
         self.symbol = symbol
         self.help = help
         self.glyphSide = glyphSide
         self.box = box
+        self.raised = raised
         self.action = action
     }
 
@@ -524,12 +527,17 @@ struct CalloutButton: View {
 
     var body: some View {
         glyph
-            .foregroundStyle(ink.opacity(hovering ? 0.92 : 0.5))
+            .foregroundStyle(ink.opacity(hovering || raised ? 0.92 : 0.5))
             .frame(width: box, height: box)
-            .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(ink.opacity(hovering ? 0.10 : 0)))
-            .scaleEffect(pressed ? 0.88 : 1)
+            .background {
+                if raised {
+                    GlassKey(shape: Circle(), hovered: hovering, pressed: pressed)
+                } else {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(ink.opacity(hovering ? 0.10 : 0))
+                }
+            }
+            .scaleEffect(pressed ? (raised ? 0.94 : 0.88) : 1)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .onTapGesture {

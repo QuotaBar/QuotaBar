@@ -50,9 +50,18 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.8** (2026-11-29) · **33** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.8** (2026-11-29) · **38** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-12-16</b> · Unreleased · 1 added</summary>
+
+**Added**
+
+- New Command Code card ([#15](https://github.com/QuotaBar/QuotaBar/issues/15)): the rolling 5-hour and weekly limits, in dollars, and the monthly credits, with top-up credit on a line of its own when there is some and the plan named from the subscription. It is read on its own when the Command Code CLI is signed in (`cmd login`) or commandcode.ai is signed in in a browser; an API key or Cookie can be pasted in Settings too.
+
+</details>
+
+<details>
 <summary><b>2026-12-12</b> · Unreleased · 1 added · 2 changed</summary>
 
 **Added**
@@ -76,19 +85,6 @@ Latest release **0.6.8** (2026-11-29) · **33** changes in development · [full 
 - GitHub Copilot accounts on token billing no longer show premium requests as 0% used when the service reports overage alongside a full quota.
 - Claude extra usage without a cap, as on Enterprise, shows this month's spend, $0 included; it showed only its title before.
 - Volcengine Ark usage at or below 1% is no longer multiplied by 100: a five-hour window 0.45% used read as about 45% used.
-
-</details>
-
-<details>
-<summary><b>2026-12-05</b> · Unreleased · 1 added · 1 fixed</summary>
-
-**Added**
-
-- "Print receipt" at the top right of the spend card: today's, yesterday's or the last 30 days' spend as a till receipt, itemizing every model under each CLI with its tokens and dollars, the totals, and every limit window of each provider, nothing folded away, fed down out of a receipt printer a line at a time, and torn off when copied, saved or shared. The QuotaBar mark heads it, each CLI and provider carries its logo in black, and model names are set in OpenMono; a nickname typed on the printer is printed as the customer. It prints on grainy thermal paper with a QR code to quota.bar at the foot. The printer can print one CLI on its own, as a market receipt or a bistro bill, or, for a single CLI, a boarding pass flying to it or a cinema ticket showing it; a red stamp across the totals is optional: picked from the figures (billion club, squeezed dry, 3 AM code, model hopper…) or chosen from titles and in-jokes such as Token Muncher, Human GPU, LGTM and You're Absolutely Right. Sharing tears the receipt off and holds it up on its own, tilting after the pointer with a foil sheen, over buttons for X, Weibo, WeChat, Telegram, AirDrop, saving and more.
-
-**Fixed**
-
-- The Antigravity card shows the Gemini weekly limit again: Google's quota summary no longer returns the Gemini group, so Gemini was down to a single 5-hour row. Without `agy` installed, the Antigravity CLI that T3 Code downloads is now read too, and a group not used yet no longer shows a reset in 1970.
 
 </details>
 

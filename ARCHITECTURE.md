@@ -102,8 +102,8 @@ version heading. Server moves, the site and build tooling are not recorded.
 The log is also shown where people look: the "recent updates" blocks in
 `README.md` and `README.zh-CN.md` are generated from it, with the commit
 calendar in `Assets/readme/`. After editing the changelog run
-`python3 Scripts/sync_changelog.py` and commit what it rewrites. Never edit
-between the `<!-- changelog:start -->` markers by hand.
+`python3 Scripts/sync_changelog.py` and commit what it rewrites;
+`Scripts/lint_rules.py` fails CI when the blocks drift.
 
 The websites are separate repositories checked out next to this one —
 `../quota.bar` (product site and feedback receiver) and `../quota.run` (Quota

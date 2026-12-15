@@ -519,7 +519,7 @@ private struct WelcomeCard: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ink.opacity(0.07)))
+        .background(PanelCardBackground(opacity: 0.07))
     }
 }
 
@@ -561,7 +561,7 @@ private struct UpdateBanner: View {
             }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ink.opacity(0.07)))
+        .background(PanelCardBackground(opacity: 0.07))
     }
 }
 

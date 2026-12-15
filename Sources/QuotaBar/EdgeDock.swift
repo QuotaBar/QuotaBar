@@ -678,8 +678,7 @@ struct EdgeDockView: View {
                         .offset(y: geometry.handleOffset)
                         .transition(.opacity)
                 }
-                Self.dockShape(onLeft: onLeft)
-                    .fill(Color.black)
+                Self.dockShape(onLeft: onLeft).fill(Color.black)
                     .frame(
                         width: isWide ? EdgeDockCoordinator.width : EdgeDockCoordinator.handleWidth,
                         height: isTall ? proxy.size.height : EdgeDockCoordinator.handleHeight)

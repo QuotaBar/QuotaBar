@@ -58,6 +58,15 @@ else
   grep -q "^## $VERSION " CHANGELOG.md || die "CHANGELOG.md 里还没有「## $VERSION · 日期」，版本还没定稿"
 fi
 git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null || die "没有 v$VERSION 的 tag"
+# 正式版大约一周一次，太勤用户会嫌更新打扰；测试版不受限。
+MIN_STABLE_DAYS="${MIN_STABLE_DAYS:-6}"
+if [ "$BETA" = 0 ] && [ "${ALLOW_FAST_STABLE:-0}" != 1 ]; then
+  PREV="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -v -e '-' | grep -vx "v$VERSION" | head -1 || true)"
+  if [ -n "$PREV" ]; then
+    DAYS=$(( ( $(date +%s) - $(git log -1 --format=%ct "$PREV") ) / 86400 ))
+    [ "$DAYS" -ge "$MIN_STABLE_DAYS" ] || die "上一个正式版 $PREV 才过 $DAYS 天（至少 $MIN_STABLE_DAYS 天）；先发测试版，或确认后用 ALLOW_FAST_STABLE=1"
+  fi
+fi
 ZIP_SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
 DMG_SHA="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
 ARM_SHA="$(shasum -a 256 "$DMG_ARM" | cut -d' ' -f1)"

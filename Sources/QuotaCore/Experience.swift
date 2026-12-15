@@ -128,6 +128,20 @@ public enum SpendMetric: String, Codable, CaseIterable, Identifiable, Sendable {
 /// less its sparkline, which the owner dropped: a refresh-by-refresh line
 /// hardly moves inside a window and read as a flat bar. A saved "spark"
 /// decodes to the default.
+public enum IslandMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case quota
+    case tasks
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .quota: L10n.t("Quota", "额度")
+        case .tasks: L10n.t("Tasks", "任务")
+        }
+    }
+}
+
 public enum IslandChartStyle: String, Codable, CaseIterable, Identifiable, Sendable {
     case bar
     case ring
@@ -287,6 +301,12 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     /// hover, and near a limit. Continuous, it costs about 8% of a core for
     /// as long as the island is on screen (issue #5).
     public var islandSweepAlways: Bool = false
+    /// The providers the menu bar's bars or rings stand for, in order, up to
+    /// three. Empty: the first enabled ones.
+    public var menuBarProviders: [String] = []
+    public var menuBarProviderIDs: [ProviderID] {
+        Array(menuBarProviders.compactMap(ProviderID.init(rawValue:)).prefix(MenuBarStyle.maxProviders))
+    }
     /// The island opens for a few seconds when a window crosses its warning.
     public var islandAutoPeek: Bool = true
     /// The island opens when the pointer rests on it; off, only a click does.
@@ -300,6 +320,9 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     /// taller tiles. Off, the classic two columns round the notch.
     public var islandWidePanel: Bool = false
     public var islandChart: IslandChartStyle = .stepped
+    /// What the open island is for: the quota panel, or the coding agents'
+    /// tasks with the quota in a capsule.
+    public var islandMode: IslandMode = .quota
     /// The desktop card lists the provider closest to its limit first.
     public var widgetSortsByUrgency: Bool = false
     /// The cards on the desktop. Empty until the first 0.5 launch fills it.
@@ -405,7 +428,7 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case resetTimeFormat, clockStyle, alwaysShowPace, urgencyStyle, tokenCounting, currency
         case panelDensity, showSpendCard, spendExcluded, panelTranslucent, spendMetric, expandedCards, welcomeDismissed, providersDetected
-        case reduceMotion, islandGlow, islandSweepAlways, islandAutoPeek, islandOpensOnHover, islandIconsOnly, islandWidePanel, islandChart, widgetSortsByUrgency
+        case reduceMotion, islandGlow, islandSweepAlways, menuBarProviders, islandAutoPeek, islandOpensOnHover, islandIconsOnly, islandWidePanel, islandChart, islandMode, widgetSortsByUrgency
         case deskCards, deskCardsMigrated
         case hideWhenSharing, hotkey, paceAlerts, localAPI, iCloudSync, proxy, betaUpdates
         case resetEffects, resetNotify, resetCreditNotify, resetCreditLastCall, resetCreditFinalCalls, resetCreditAutoRedeem, resetCreditNotified, hiddenProviders, cardWindows, cardWindowsKnown, hiddenWindows
@@ -445,11 +468,13 @@ public struct ExperiencePrefs: Codable, Equatable, Sendable {
         reduceMotion = value(.reduceMotion, d.reduceMotion)
         islandGlow = value(.islandGlow, d.islandGlow)
         islandSweepAlways = value(.islandSweepAlways, d.islandSweepAlways)
+        menuBarProviders = value(.menuBarProviders, d.menuBarProviders)
         islandAutoPeek = value(.islandAutoPeek, d.islandAutoPeek)
         islandOpensOnHover = value(.islandOpensOnHover, d.islandOpensOnHover)
         islandIconsOnly = value(.islandIconsOnly, d.islandIconsOnly)
         islandWidePanel = value(.islandWidePanel, d.islandWidePanel)
         islandChart = choice(.islandChart, d.islandChart)
+        islandMode = choice(.islandMode, d.islandMode)
         widgetSortsByUrgency = value(.widgetSortsByUrgency, d.widgetSortsByUrgency)
         deskCards = value(.deskCards, d.deskCards)
         deskCardsMigrated = value(.deskCardsMigrated, d.deskCardsMigrated)

@@ -872,7 +872,7 @@ enum CardImageExporter {
     static let scale: CGFloat = 4
 
     static func image<V: View>(_ view: V, scale: CGFloat = 4) -> NSImage? {
-        let renderer = ImageRenderer(content: view)
+        let renderer = ImageRenderer(content: view.environment(\.glassDisabled, true))
         renderer.scale = scale
         guard let cgImage = renderer.cgImage else { return nil }
         return NSImage(cgImage: cgImage, size: NSSize(width: CGFloat(cgImage.width) / scale, height: CGFloat(cgImage.height) / scale))

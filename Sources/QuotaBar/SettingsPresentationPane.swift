@@ -23,6 +23,15 @@ struct PresentationPane: View {
                     "在屏幕顶部刘海两侧显示服务商，悬停展开完整面板。"),
                 isOn: Binding(get: { store.showsIsland }, set: { store.setShowsIsland($0) }))
             if store.showsIsland {
+                SettingRow(L10n.t("Opens on", "展开内容")) {
+                    GlassSegmented(
+                        options: IslandMode.allCases.map { (value: $0, label: $0.displayName) },
+                        selection: store.experience.islandMode,
+                        onSelect: { value in store.updateExperience { $0.islandMode = value } })
+                }
+                if store.experience.islandMode == .tasks {
+                    IslandTaskSources(center: TaskCenter.shared)
+                }
                 SettingRow(
                     L10n.t("Per side", "每侧显示"),
                     caption: L10n.t(
@@ -390,5 +399,29 @@ private struct SurfaceVisibilityRow: View {
             }
         }
         .frame(minHeight: 30)
+    }
+}
+
+/// Where the island's tasks come from: Claude Code through hooks QuotaBar
+/// installs, Codex from its own session logs.
+private struct IslandTaskSources: View {
+    @ObservedObject var center: TaskCenter
+
+    var body: some View {
+        SettingToggle(
+            L10n.t("Claude Code tasks", "Claude Code 任务"),
+            isOn: Binding(get: { center.claudeInstalled }, set: { center.setClaudeHooks($0) }))
+        if center.claudeInstalled {
+            SettingRow(L10n.t("Claude Code", "Claude Code")) {
+                StatusPill(
+                    text: center.claudeHeard ? L10n.t("Connected", "已连接") : L10n.t("Waiting for a session", "等待会话"),
+                    tone: center.claudeHeard ? .ready : .idle)
+            }
+        }
+        if let error = center.claudeError {
+            Text(error)
+                .font(.system(size: 11))
+                .foregroundStyle(.orange)
+        }
     }
 }

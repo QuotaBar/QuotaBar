@@ -5,6 +5,12 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ## Unreleased
 
+### 2026-12-16
+
+#### Added
+
+- New Command Code card (#15): the rolling 5-hour and weekly limits, in dollars, and the monthly credits, with top-up credit on a line of its own when there is some and the plan named from the subscription. It is read on its own when the Command Code CLI is signed in (`cmd login`) or commandcode.ai is signed in in a browser; an API key or Cookie can be pasted in Settings too.
+
 ### 2026-12-12
 
 #### Added
@@ -25,6 +31,15 @@ Server moves, the website, and build or release scripts don't change the app its
 - GitHub Copilot accounts on token billing no longer show premium requests as 0% used when the service reports overage alongside a full quota.
 - Claude extra usage without a cap, as on Enterprise, shows this month's spend, $0 included; it showed only its title before.
 - Volcengine Ark usage at or below 1% is no longer multiplied by 100: a five-hour window 0.45% used read as about 45% used.
+
+### 2026-12-06
+
+#### Added
+
+- The notch island has a new Tasks mode: Settings › Presentation › Notch island › Opens on switches between Quota and Tasks. In Tasks mode the open island lists your running Claude Code and Codex sessions, one card each: the title, the state (thinking, working, compacting, waiting, done, failed, interrupted), the command it is running or the file it is reading or writing, the model and effort, how long this turn has taken, the output speed and the token count; subagents get a line of their own under the card. Cards waiting for you come first with an amber edge, and the island opens by itself when a turn finishes, fails or needs your approval. Each title starts with a small orb lit in its state's colour: while the agent runs, coloured light flows round inside it and rings spread out; once it stops it shows a check, cross or pause. Two quota chips stay at the top, and hovering a card shows × to archive it, and sessions that ended 30 minutes ago are put away. Codex sessions are read from this Mac's own records; for Claude Code, turn on Claude Code tasks in Settings and QuotaBar adds its own hooks to Claude Code's settings.json (keeping a backup before the first change, and removing only its own entries when turned off). It only watches: it never approves or denies anything for you.
+- Settings › Appearance has a new Material section: the notch island's buttons can be Liquid Glass. The island and every other surface stay solid black; the settings, refresh and chart / used switches at the island's foot, and the settings button in task mode, use the system's own Liquid Glass and answer the pointer as system controls do. The default stays Solid; Reduce Transparency switches back to it.
+- Service status now covers Kilo, Warp, Augment, Factory, Amp, Zed and Nous. Each badge follows only the services that coding depends on (Kilo's AI Gateway and cloud platform, Zed's Agent and Edit Prediction, and so on), so a page turned amber by a third party's maintenance does not raise a false alarm.
+- The menu-bar glyph comes in four styles now: Ring (the default), Bars, Rings and Percent. Bars take the shape of the QuotaBar mark and Rings nest one inside the next; each bar or ring stands for one provider, up to three, picked and ordered in Settings › Appearance. Bar, Columns, Dual cells, Dual bars, Segments, Grid, Battery, Gauge and Scale are gone; anyone on one of them moves to Ring.
 
 ### 2026-12-05
 

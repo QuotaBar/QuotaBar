@@ -156,7 +156,7 @@ final class ConfigStoreTests: XCTestCase {
         let keychain = MemoryCredentialStorage()
         let first = ConfigStore(fileURL: fileURL, credentials: keychain)
         first.refreshMinutes = 15
-        first.menuBarStyle = .ring
+        first.menuBarStyle = .bars
         first.meterStyle = .continuous
         first.updatePolicy = .manual
         first.menuBarIconMode = .logo
@@ -172,7 +172,7 @@ final class ConfigStoreTests: XCTestCase {
         let second = ConfigStore(fileURL: fileURL, credentials: keychain)
 
         XCTAssertEqual(second.refreshMinutes, 15)
-        XCTAssertEqual(second.menuBarStyle, .ring)
+        XCTAssertEqual(second.menuBarStyle, .bars)
         XCTAssertEqual(second.meterStyle, .continuous)
         XCTAssertEqual(second.updatePolicy, .manual)
         XCTAssertEqual(second.menuBarIconMode, .logo)

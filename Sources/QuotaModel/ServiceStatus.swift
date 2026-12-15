@@ -141,6 +141,11 @@ public enum StatusPages {
         case statuspage(api: URL)
         /// Google Cloud's incidents feed, filtered to the products named.
         case googleCloud(product: String)
+        /// Instatus: `<page>/summary.json` for the page, and
+        /// `<page>/v2/components.json` for its parts.
+        case instatus(page: URL)
+        /// Better Stack: `<page>/index.json`, its monitors and open reports.
+        case betterStack(page: URL)
     }
 
     /// The components the badge follows: what writing code with this
@@ -159,6 +164,13 @@ public enum StatusPages {
         case .deepseek: ["API Service"]
         case .copilot: ["Copilot"]
         case .windsurf: ["Cascade", "Windsurf Tab"]
+        case .kilo: ["Kilo AI Gateway", "Kilo Cloud Platform"]
+        case .warp: ["Warp agent harness", "Cloud agent execution", "Warp Client"]
+        case .augment: ["API"]
+        case .factory: ["api.factory.ai", "CLI"]
+        case .amp: ["Amp Agent"]
+        case .zed: ["Agent", "Edit Prediction"]
+        case .nous: ["Inference availability", "Paid inference success"]
         default: []
         }
     }
@@ -193,8 +205,11 @@ public enum StatusPages {
         return matching(focusComponentNames(for: id) + fallback, in: components).first ?? components.first
     }
 
-    /// The providers with a status feed readable without signing in. xAI's
-    /// page sits behind a bot wall, Z.ai and OpenCode have none.
+    /// The providers with a status feed readable without signing in. xAI's,
+    /// OpenRouter's and Kiro's pages refuse a program; Z.ai, Zhipu, Qwen,
+    /// Alibaba, Volcengine, MiMo, Qoder, Trae, SiliconFlow, Cline, JetBrains
+    /// and OpenCode publish none, and Google Cloud's covers its APIs, not the
+    /// Gemini app.
     static func feed(for id: ProviderID) -> Feed? {
         switch id {
         case .claude, .claudePlatform: .statuspage(api: URL(string: "https://status.claude.com")!)
@@ -207,7 +222,14 @@ public enum StatusPages {
         case .antigravity: .googleCloud(product: "Gemini")
         case .copilot: .statuspage(api: URL(string: "https://www.githubstatus.com")!)
         case .windsurf: .statuspage(api: URL(string: "https://status.windsurf.com")!)
-        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory, .nous, .geminiApp: nil
+        case .kilo: .statuspage(api: URL(string: "https://status.kilo.ai")!)
+        case .warp: .statuspage(api: URL(string: "https://status.warp.dev")!)
+        case .augment: .statuspage(api: URL(string: "https://status.augmentcode.com")!)
+        case .factory: .statuspage(api: URL(string: "https://status.factory.ai")!)
+        case .amp: .statuspage(api: URL(string: "https://ampcodestatus.com")!)
+        case .zed: .instatus(page: URL(string: "https://status.zed.dev")!)
+        case .nous: .betterStack(page: URL(string: "https://status.nousresearch.com")!)
+        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .jetbrains, .geminiApp, .commandCode: nil
         }
     }
 
@@ -224,7 +246,14 @@ public enum StatusPages {
         case .antigravity: URL(string: "https://status.cloud.google.com")
         case .copilot: URL(string: "https://www.githubstatus.com")
         case .windsurf: URL(string: "https://status.windsurf.com")
-        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory, .nous, .geminiApp: nil
+        case .kilo: URL(string: "https://status.kilo.ai")
+        case .warp: URL(string: "https://status.warp.dev")
+        case .augment: URL(string: "https://status.augmentcode.com")
+        case .factory: URL(string: "https://status.factory.ai")
+        case .amp: URL(string: "https://ampcodestatus.com")
+        case .zed: URL(string: "https://status.zed.dev")
+        case .nous: URL(string: "https://status.nousresearch.com")
+        case .zai, .opencodeGo, .grok, .qwen, .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .kiro, .trae, .siliconflow, .cline, .jetbrains, .geminiApp, .commandCode: nil
         }
     }
 
@@ -263,6 +292,22 @@ public enum StatusPages {
                   response.status == 200
             else { return nil }
             return try? parseGoogleCloud(response.data, product: product, page: page, now: now)
+        case let .instatus(base):
+            let headers = ["Accept": "application/json"]
+            guard let summary = try? await get(base.appendingPathComponent("summary.json"), headers: headers),
+                  summary.status == 200,
+                  let parts = try? await get(base.appendingPathComponent("v2/components.json"), headers: headers),
+                  parts.status == 200
+            else { return nil }
+            return try? parseInstatus(
+                summary: summary.data, components: parts.data, page: page,
+                focus: focusComponentNames(for: id), now: now)
+        case let .betterStack(base):
+            let url = base.appendingPathComponent("index.json")
+            guard let response = try? await get(url, headers: ["Accept": "application/json"]),
+                  response.status == 200
+            else { return nil }
+            return try? parseBetterStack(response.data, page: page, focus: focusComponentNames(for: id), now: now)
         }
     }
 
@@ -329,6 +374,19 @@ public enum StatusPages {
     {
         let summary: Summary
         do { summary = try JSONDecoder().decode(Summary.self, from: data) } catch { throw ProviderError.badResponse }
+        return try build(
+            summary, page: page, focus: focusNames, keywords: keywords, allComponents: allComponents, now: now)
+    }
+
+    /// A page read into Statuspage's shape, made into the badge.
+    static func build(
+        _ summary: Summary,
+        page: URL,
+        focus focusNames: [String],
+        keywords: [String] = [],
+        allComponents: Data? = nil,
+        now: Date) throws -> ServiceStatus
+    {
         let level: ServiceStatusLevel
         switch summary.status?.indicator?.lowercased() {
         case "none": level = .operational
@@ -410,6 +468,131 @@ public enum StatusPages {
             components: listed,
             focus: focus.map(\.name),
             elsewhere: elsewhere)
+    }
+
+    // MARK: Other page hosts
+
+    /// Statuspage's word for the worst of `levels`, as its page indicator.
+    private static func indicator(worst levels: [ServiceStatusLevel]) -> String {
+        switch levels.max(by: { rank($0) < rank($1) }) ?? .operational {
+        case .operational: "none"
+        case .minor: "minor"
+        case .major: "major"
+        case .critical: "critical"
+        case .maintenance: "maintenance"
+        }
+    }
+
+    private static func statuspageWord(_ level: ServiceStatusLevel) -> String {
+        switch level {
+        case .operational: "operational"
+        case .minor: "degraded_performance"
+        case .major: "partial_outage"
+        case .critical: "major_outage"
+        case .maintenance: "under_maintenance"
+        }
+    }
+
+    struct InstatusSummary: Decodable {
+        struct Page: Decodable { let status: String? }
+        let page: Page?
+    }
+
+    struct InstatusComponents: Decodable {
+        struct Component: Decodable {
+            struct Group: Decodable { let id: String? }
+            let id: String?
+            let name: String?
+            let status: String?
+            let group: Group?
+        }
+        let components: [Component]?
+    }
+
+    /// Instatus's component bands → ours.
+    static func instatusLevel(_ status: String?) -> ServiceStatusLevel {
+        switch status?.uppercased() {
+        case "DEGRADEDPERFORMANCE": .minor
+        case "PARTIALOUTAGE": .major
+        case "MAJOROUTAGE": .critical
+        case "UNDERMAINTENANCE": .maintenance
+        default: .operational
+        }
+    }
+
+    /// Zed's page. Its summary says only up or not; the bands come from the
+    /// components, and a component other parts sit under is a group.
+    public static func parseInstatus(
+        summary: Data, components: Data, page: URL, focus: [String] = [], now: Date = Date()) throws -> ServiceStatus
+    {
+        guard let head = try? JSONDecoder().decode(InstatusSummary.self, from: summary), let state = head.page?.status,
+              let list = try? JSONDecoder().decode(InstatusComponents.self, from: components)
+        else { throw ProviderError.badResponse }
+        let parts = list.components ?? []
+        let parents = Set(parts.compactMap { $0.group?.id })
+        let levels = parts.map { instatusLevel($0.status) }
+        let indicator: String
+        switch state.uppercased() {
+        case "UP": indicator = "none"
+        case "UNDERMAINTENANCE": indicator = "maintenance"
+        case "HASISSUES": indicator = Self.indicator(worst: levels + [.minor])
+        default: throw ProviderError.badResponse
+        }
+        let shaped = Summary(
+            status: .init(indicator: indicator, description: nil),
+            incidents: [],
+            components: parts.map { part in
+                Summary.Component(
+                    id: part.id, name: part.name, status: statuspageWord(instatusLevel(part.status)),
+                    group: part.id.map(parents.contains) ?? false, showcase: nil)
+            })
+        return try build(shaped, page: page, focus: focus, now: now)
+    }
+
+    struct BetterStackIndex: Decodable {
+        struct Item: Decodable {
+            struct Attributes: Decodable {
+                let aggregate_state: String?
+                let public_name: String?
+                let status: String?
+                let title: String?
+            }
+            let id: String?
+            let type: String?
+            let attributes: Attributes?
+        }
+        let data: Item?
+        let included: [Item]?
+    }
+
+    /// Better Stack's states → ours.
+    static func betterStackLevel(_ state: String?) -> ServiceStatusLevel {
+        switch state?.lowercased() {
+        case "degraded": .minor
+        case "downtime": .critical
+        case "maintenance": .maintenance
+        default: .operational
+        }
+    }
+
+    /// Nous's page: the page's own state, its monitors as components, and
+    /// its reports still open as the incidents.
+    public static func parseBetterStack(_ data: Data, page: URL, focus: [String] = [], now: Date = Date()) throws -> ServiceStatus {
+        guard let index = try? JSONDecoder().decode(BetterStackIndex.self, from: data),
+              let state = index.data?.attributes?.aggregate_state
+        else { throw ProviderError.badResponse }
+        let items = index.included ?? []
+        let shaped = Summary(
+            status: .init(indicator: indicator(worst: [betterStackLevel(state)]), description: nil),
+            incidents: items
+                .filter { $0.type == "status_report" && $0.attributes?.aggregate_state?.lowercased() != "resolved" }
+                .map { Summary.Incident(name: $0.attributes?.title, status: $0.attributes?.aggregate_state, components: nil) },
+            components: items.filter { $0.type == "status_page_resource" }.map { item in
+                Summary.Component(
+                    id: item.id, name: item.attributes?.public_name,
+                    status: statuspageWord(betterStackLevel(item.attributes?.status)), group: false, showcase: nil)
+            })
+        return try build(shaped, page: page, focus: focus, now: now)
     }
 
     // MARK: 90-day history

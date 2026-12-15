@@ -31,9 +31,7 @@ struct ProviderCardView: View {
         }
         .padding(.horizontal, compact ? 8 : 10)
         .padding(.vertical, compact ? 6 : 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(ink.opacity(forExport ? 0.06 : 0.05)))
+        .background(PanelCardBackground(opacity: forExport ? 0.06 : 0.05))
         .contextMenu { if !forExport { contextItems } }
     }
 

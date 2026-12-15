@@ -502,6 +502,9 @@ private struct CredentialEditor: View {
                     if id == .zed, store.needsKeychainAuthorization(.zed) {
                         Text(ZedProvider.authorizationHint)
                     }
+                    if id == .commandCode, store.needsKeychainAuthorization(.commandCode), store.lockedBrowser(id) == nil {
+                        Text(ClaudeWebSession.authorizationHint)
+                    }
                     if id == .geminiApp, store.geminiNeedsAuthorization {
                         Text(ClaudeWebSession.authorizationHint)
                     }
