@@ -257,6 +257,20 @@ final class BalanceProviderTests: XCTestCase {
 
     // MARK: Others and the cache
 
+    /// The console moved to mimo.mi.com: its cookie header is used as is,
+    /// and the old console's asks for a new sign-in instead of failing.
+    func testMiMoTakesTheNewConsolesCookieOnly() throws {
+        XCTAssertEqual(MiMoProvider.base, "https://mimo.mi.com/api/v1")
+        let new = "mimo-mi-st_serviceToken=abc; userId=42"
+        XCTAssertEqual(try MiMoProvider.cookie("Cookie: \(new)"), new)
+        XCTAssertThrowsError(try MiMoProvider.cookie("api-platform_serviceToken=old; userId=42")) { error in
+            guard case .notConfigured(let hint) = error as? ProviderError else { return XCTFail("\(error)") }
+            XCTAssertTrue(hint.contains("mimo.mi.com"))
+        }
+        // Both, as a header copied mid-move may have: the new one is used.
+        XCTAssertNoThrow(try MiMoProvider.cookie("api-platform_serviceToken=old; \(new)"))
+    }
+
     func testMiMoBalanceIsASheet() throws {
         let mimo = try MiMoProvider.parse(
             balance: json(#"{"code":0,"data":{"balance":"88.50","currency":"CNY","cashBalance":"80","giftBalance":"8.5"}}"#),

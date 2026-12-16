@@ -3,6 +3,14 @@
 New features, style changes and fixes in the QuotaBar app, newest first by version and day.
 Server moves, the website, and build or release scripts don't change the app itself and aren't recorded here.
 
+## Unreleased
+
+### 2026-12-16
+
+#### Fixed
+
+- Xiaomi MiMo's console moved to mimo.mi.com, and reading and Sign in in a browser… now use it; the old address redirects there, so the MiMo card could not read anything. A sign-in saved for the old console no longer works, and the card asks for one new sign-in.
+
 ## 0.6.9 · 2026-12-16
 
 ### 2026-12-16

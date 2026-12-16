@@ -467,7 +467,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .zhipu: URL(string: "https://bigmodel.cn/coding-plan/personal/usage")
         case .copilot: URL(string: "https://github.com/settings/copilot")
         case .openrouter: URL(string: "https://openrouter.ai/settings/credits")
-        case .mimo: URL(string: "https://platform.xiaomimimo.com/#/console/balance")
+        case .mimo: URL(string: "https://mimo.mi.com/platform/console/balance")
         case .qoder: URL(string: "https://qoder.com/account/usage")
         case .windsurf: URL(string: "https://windsurf.com/subscription/usage")
         case .kiro: URL(string: "https://app.kiro.dev/account/usage")
@@ -543,8 +543,8 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
                 "API Key（openrouter.ai → Keys）显示余额和这个 Key 的花费；填管理密钥（Settings → Provisioning Keys）可以看到所有 Key 的花费。")
         case .mimo:
             return L10n.t(
-                "Full Cookie header from platform.xiaomimimo.com, signed in (needs api-platform_serviceToken and userId).",
-                "platform.xiaomimimo.com 登录后的完整 Cookie 头（需含 api-platform_serviceToken 和 userId）。")
+                "Full Cookie header from mimo.mi.com, signed in (needs mimo-mi-st_serviceToken and userId).",
+                "mimo.mi.com 登录后的完整 Cookie 头（需含 mimo-mi-st_serviceToken 和 userId）。")
         case .qoder:
             return L10n.t(
                 "Automatic if the Qoder app is signed in; Qoder need not be open. Or paste a full Cookie header from qoder.com, signed in.",

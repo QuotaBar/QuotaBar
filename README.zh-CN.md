@@ -49,9 +49,18 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.9**（2026-12-16） · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.9**（2026-12-16） · 开发中 **1** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
+<summary><b>2026-12-16</b> · 未发布 · 修复 1</summary>
+
+**修复**
+
+- 小米 MiMo 控制台已迁到 mimo.mi.com，读取和「浏览器登录…」都改用新地址；旧地址现在会被转走，MiMo 卡片读不到数据。之前保存的旧控制台登录不能继续用，卡片会提示重新登录一次。
+
+</details>
+
+<details>
 <summary><b>2026-12-16</b> · 0.6.9 · 新增 1</summary>
 
 **新增**
@@ -71,19 +80,6 @@ Gatekeeper 可以直接打开。
 
 - macOS 拦住浏览器数据、读不到其中的登录时，Claude、Claude Platform 和 Gemini 应用会说明是哪个浏览器，并提供「允许读取 Chrome」按钮，打开对应的系统开关；开启后自动继续读取。之前 Claude 只显示没有找到登录。
 - Antigravity 不再使用它保存的登录令牌：Google 的条款禁止第三方软件这样做，违反可能导致 Antigravity 被停用。现在优先用官方命令 `agy usage --json` 读取，需要 Antigravity CLI 1.5.22 或更高版本；读不到时，再向正在运行的 Antigravity 应用读取。没装 CLI、应用也没打开时，卡片会提示该怎么做。用 CLI 读取时，卡片不显示套餐和账号。
-
-</details>
-
-<details>
-<summary><b>2026-12-11</b> · 0.6.9 · 修复 5</summary>
-
-**修复**
-
-- 用 Google 或 GitHub 登录 `kiro-cli` 后，Kiro 卡片不再显示「未配置」、要求重新登录，能正常读取用量；之前只认 Builder ID 登录。
-- Windsurf 的每日或每周额度用完时，那一行不再消失：显示已用 100% 和重置时间。
-- GitHub Copilot 按 Token 计费的账号，接口同时报超额又报「剩余 100%」时，不再把高级请求显示成用了 0%。
-- Claude 企业版这类不封顶的额外用量，卡片上显示本月已花的金额（花了 $0 也显示），之前只有标题没有金额。
-- 火山方舟用量在 1% 及以下时不再被放大 100 倍：用了 0.45% 的 5 小时窗口之前显示成用了约 45%。
 
 </details>
 

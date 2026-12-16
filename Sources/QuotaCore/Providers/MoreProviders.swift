@@ -624,21 +624,40 @@ public struct OpenRouterProvider: QuotaProvider {
 /// the platform console's cookie.
 public struct MiMoProvider: QuotaProvider {
     public let id = ProviderID.mimo
-    static let base = "https://platform.xiaomimimo.com/api/v1"
+    /// The console moved from platform.xiaomimimo.com, which now redirects
+    /// here; its old session cookies (`api-platform_*`) do not carry over.
+    static let base = "https://mimo.mi.com/api/v1"
+    public static let console = "https://mimo.mi.com/platform/console/balance"
+    public static let sessionCookie = "mimo-mi-st_serviceToken"
+    public static let cookieNames: Set<String> = [sessionCookie, "mimo-mi-st_ph", "mimo-mi-st_slh", "userId"]
 
     public func isConfigured(config: ConfigStore) -> Bool { config.credential(for: id) != nil }
 
     public func fetch(config: ConfigStore) async throws -> UsageSnapshot {
-        let cookie = try QwenProvider.cookieHeader(config.credential(for: id), for: id)
+        let cookie = try Self.cookie(config.credential(for: id))
         let headers = [
             "Cookie": cookie, "Accept": "application/json, text/plain, */*", "Accept-Language": "zh-CN,zh;q=0.9",
-            "x-timeZone": "UTC+08:00", "Origin": "https://platform.xiaomimimo.com",
-            "Referer": "https://platform.xiaomimimo.com/#/console/balance", "User-Agent": QwenProvider.browserAgent,
+            "x-timeZone": "UTC+08:00", "Origin": "https://mimo.mi.com",
+            "Referer": Self.console, "User-Agent": QwenProvider.browserAgent,
         ]
         let balance = try await HTTP.get(URL(string: "\(Self.base)/balance")!, headers: headers).requireOK()
         let detail = try? await HTTP.get(URL(string: "\(Self.base)/tokenPlan/detail")!, headers: headers)
         let usage = try? await HTTP.get(URL(string: "\(Self.base)/tokenPlan/usage")!, headers: headers)
         return try Self.parse(balance: balance.data, detail: detail?.data, usage: usage?.data)
+    }
+
+    /// The saved Cookie header, or a plain ask to sign in again when it is
+    /// the old console's, which the new one does not accept.
+    static func cookie(_ raw: String?) throws -> String {
+        let header = try QwenProvider.cookieHeader(raw, for: .mimo)
+        if QwenProvider.cookieValue(sessionCookie, in: header) == nil,
+           QwenProvider.cookieValue("api-platform_serviceToken", in: header) != nil
+        {
+            throw ProviderError.notConfigured(hint: L10n.t(
+                "Xiaomi MiMo's console moved to mimo.mi.com and the saved sign-in is for the old one. Choose Sign in in a browser… in Settings, or paste the Cookie header from mimo.mi.com.",
+                "小米 MiMo 控制台已迁到 mimo.mi.com，保存的是旧控制台的登录。请在设置里点「浏览器登录…」，或粘贴 mimo.mi.com 的 Cookie 头。"))
+        }
+        return header
     }
 
     public static func parse(balance: Data, detail: Data?, usage: Data?) throws -> UsageSnapshot {

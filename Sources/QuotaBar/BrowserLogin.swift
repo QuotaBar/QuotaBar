@@ -23,6 +23,13 @@ final class BrowserLogin: NSObject, WKNavigationDelegate, NSWindowDelegate {
         var named = false
         /// Sites the same sign-in may land on instead.
         var otherDomains: [String] = []
+        /// Match cookie domains exactly rather than by substring: `mi.com`
+        /// must not take in `xiaomi.com`'s cookies.
+        var exactDomains = false
+        /// Only these cookies go into the header, and all of them in
+        /// `required` must be there before the sign-in counts as finished.
+        var only: Set<String>?
+        var required: [String] = []
         /// A signed-in-only endpoint on the same site. With no cookie to
         /// name — Qoder's session cookie has no fixed name — the window asks
         /// this one from the page itself and takes the cookies once it
@@ -30,7 +37,12 @@ final class BrowserLogin: NSObject, WKNavigationDelegate, NSWindowDelegate {
         var probe: String?
 
         func matches(_ cookieDomain: String) -> Bool {
-            ([domain] + otherDomains).contains { cookieDomain.contains($0) }
+            let host = cookieDomain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            return ([domain] + otherDomains).contains { exactDomains ? host == $0 : cookieDomain.contains($0) }
+        }
+
+        func keeps(_ cookie: HTTPCookie) -> Bool {
+            matches(cookie.domain) && !cookie.value.isEmpty && (only?.contains(cookie.name) ?? true)
         }
     }
 
@@ -47,8 +59,12 @@ final class BrowserLogin: NSObject, WKNavigationDelegate, NSWindowDelegate {
             Target(url: URL(string: "https://bailian.console.aliyun.com/cn-beijing/?tab=model#/efm/coding_plan")!,
                    cookie: "login_aliyunid_ticket", domain: "aliyun.com", wholeHeader: true)
         case .mimo:
-            Target(url: URL(string: "https://platform.xiaomimimo.com/#/console/balance")!,
-                   cookie: "api-platform_serviceToken", domain: "xiaomimimo.com", wholeHeader: true)
+            // The console moved to mimo.mi.com: its session cookies sit on
+            // that host, and `userId` on mi.com.
+            Target(url: URL(string: MiMoProvider.console)!,
+                   cookie: MiMoProvider.sessionCookie, domain: "mimo.mi.com", wholeHeader: true,
+                   otherDomains: ["mi.com"], exactDomains: true,
+                   only: MiMoProvider.cookieNames, required: ["userId"])
         case .qoder:
             Target(url: URL(string: "https://qoder.com/account/usage")!,
                    cookie: "", domain: "qoder.com", wholeHeader: true,
@@ -141,7 +157,8 @@ final class BrowserLogin: NSObject, WKNavigationDelegate, NSWindowDelegate {
         }
         guard let match = cookies.first(where: {
             $0.name == target.cookie && target.matches($0.domain) && !$0.value.isEmpty
-        }) else { return }
+        }), target.required.allSatisfy({ name in cookies.contains { $0.name == name && target.keeps($0) } })
+        else { return }
         if target.wholeHeader {
             finish(with: header(from: cookies))
         } else if target.named {
@@ -153,7 +170,7 @@ final class BrowserLogin: NSObject, WKNavigationDelegate, NSWindowDelegate {
 
     private func header(from cookies: [HTTPCookie]) -> String {
         cookies
-            .filter { target.matches($0.domain) && !$0.value.isEmpty }
+            .filter { target.keeps($0) }
             .map { "\($0.name)=\($0.value)" }
             .joined(separator: "; ")
     }
