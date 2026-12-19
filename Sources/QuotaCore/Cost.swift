@@ -7,12 +7,14 @@ public enum CostSource: String, Sendable, CaseIterable, Codable {
     case claudeCode
     case codexCLI
     case openCode
+    case antigravity
 
     public var displayName: String {
         switch self {
         case .claudeCode: "Claude Code"
         case .codexCLI: "Codex"
         case .openCode: "OpenCode"
+        case .antigravity: "Antigravity"
         }
     }
 
@@ -21,7 +23,7 @@ public enum CostSource: String, Sendable, CaseIterable, Codable {
     /// price tokens at list rates and cannot see plan-included usage.
     public var isEstimated: Bool {
         switch self {
-        case .claudeCode, .codexCLI: true
+        case .claudeCode, .codexCLI, .antigravity: true
         case .openCode: false
         }
     }
@@ -37,6 +39,7 @@ public enum CostSource: String, Sendable, CaseIterable, Codable {
         case .claudeCode: "D97757"  // terracotta, matching Claude's accent
         case .codexCLI: "2563EB"    // deep blue
         case .openCode: "0D9488"    // teal, well clear of the blue
+        case .antigravity: "C026D3" // fuchsia, apart from all three
         }
     }
 }
@@ -294,7 +297,15 @@ extension CostSource {
         case .claudeCode: "claude"
         case .codexCLI: "codex"
         case .openCode: "opencode"
+        case .antigravity: "antigravity"
         }
+    }
+
+    /// Whether quota.run takes this CLI's daily usage rows. It refuses a
+    /// request holding a tool it does not know, so a CLI it has not added yet
+    /// stays local instead of failing every upload.
+    public var syncsUsageToRun: Bool {
+        self != .antigravity
     }
 }
 
@@ -372,7 +383,7 @@ public enum Pricing {
 /// actively wrong for models it has never seen: `gpt-5.6-sol` matched the
 /// `gpt-5` prefix at $1.25/$10 against a real $4/$20.
 private func rates(for model: String, catalog: PricingCatalog = .shared) -> Rates {
-    if let published = catalog.rates(for: model) {
+    if let published = catalog.rates(for: model) ?? geminiBase(of: model).flatMap(catalog.rates(for:)) {
         return Rates(
             input: published.input,
             output: published.output,
@@ -381,11 +392,33 @@ private func rates(for model: String, catalog: PricingCatalog = .shared) -> Rate
             cacheRead: published.cacheRead)
     }
     let lowered = model.lowercased()
+    if lowered.hasPrefix("gemini") {
+        // Unknown Gemini: its own family's list prices, not Sonnet's.
+        if lowered.contains("flash-lite") {
+            return Rates(input: 0.25, output: 1.5, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0.025)
+        }
+        if lowered.contains("flash") {
+            return Rates(input: 0.75, output: 3.75, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0.075)
+        }
+        return Rates(input: 2, output: 12, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0.2)
+    }
     for entry in pricingTable where lowered.contains(entry.marker) {
         return entry.rates
     }
     // Unknown model: price it as mid-tier Sonnet rather than as free.
     return Rates(input: 3, output: 15, cacheWrite5m: 3.75, cacheWrite1h: 6, cacheRead: 0.30)
+}
+
+/// Antigravity names its models with an internal suffix the public price
+/// list does not carry: `gemini-3.8-flash-n` is billed as `gemini-3.8-flash`.
+/// Only a final one- or two-letter segment is dropped, so a real variant such
+/// as `-lite` or `-cyber` is never mistaken for one.
+private func geminiBase(of model: String) -> String? {
+    let lowered = model.lowercased()
+    guard lowered.hasPrefix("gemini-"),
+          let range = lowered.range(of: "-[a-z]{1,2}$", options: .regularExpression)
+    else { return nil }
+    return String(lowered[..<range.lowerBound])
 }
 
 private func cost(of event: TokenEvent) -> Double {
@@ -409,17 +442,23 @@ public struct CostPaths: Sendable {
     public var codexSessions: URL
     /// opencode's own SQLite store, which records a cost per session.
     public var openCodeDatabase: URL
+    /// Antigravity's per-conversation SQLite stores, one folder per install
+    /// (the app, the IDE, the CLI).
+    public var antigravityConversations: [URL]
 
-    /// `openCodeDatabase` defaults to a path that does not exist, so callers
-    /// that only care about the log-based sources need not name it.
+    /// `openCodeDatabase` defaults to a path that does not exist, and
+    /// `antigravityConversations` to none, so callers that only care about the
+    /// log-based sources need not name them.
     public init(
         claudeProjects: URL,
         codexSessions: URL,
-        openCodeDatabase: URL = URL(fileURLWithPath: "/nonexistent/opencode.db"))
+        openCodeDatabase: URL = URL(fileURLWithPath: "/nonexistent/opencode.db"),
+        antigravityConversations: [URL] = [])
     {
         self.claudeProjects = claudeProjects
         self.codexSessions = codexSessions
         self.openCodeDatabase = openCodeDatabase
+        self.antigravityConversations = antigravityConversations
     }
 
     public static var `default`: CostPaths {
@@ -427,7 +466,10 @@ public struct CostPaths: Sendable {
         return CostPaths(
             claudeProjects: home.appendingPathComponent(".claude/projects"),
             codexSessions: home.appendingPathComponent(".codex/sessions"),
-            openCodeDatabase: home.appendingPathComponent(".local/share/opencode/opencode.db"))
+            openCodeDatabase: home.appendingPathComponent(".local/share/opencode/opencode.db"),
+            antigravityConversations: ["antigravity", "antigravity-ide", "antigravity-cli"].map {
+                home.appendingPathComponent(".gemini/\($0)/conversations")
+            })
     }
 }
 
@@ -455,6 +497,7 @@ public enum CostEstimator {
         var events = scanClaude(root: paths.claudeProjects, cutoff: cutoff)
         events.append(contentsOf: scanCodex(root: paths.codexSessions, cutoff: cutoff))
         events.append(contentsOf: scanOpenCode(database: paths.openCodeDatabase, cutoff: cutoff))
+        events.append(contentsOf: scanAntigravity(roots: paths.antigravityConversations, cutoff: cutoff))
 
         let calendar = Calendar.current
         let dayStart = calendar.startOfDay(for: now)
@@ -541,6 +584,7 @@ public enum CostEstimator {
         var events = scanClaude(root: paths.claudeProjects, cutoff: cutoff)
         events.append(contentsOf: scanCodex(root: paths.codexSessions, cutoff: cutoff))
         events.append(contentsOf: scanOpenCode(database: paths.openCodeDatabase, cutoff: cutoff))
+        events.append(contentsOf: scanAntigravity(roots: paths.antigravityConversations, cutoff: cutoff))
 
         var seen = Set<String>()
         var perDay: [Date: UsageDay] = [:]
@@ -599,6 +643,7 @@ public enum CostEstimator {
         var events = scanClaude(root: paths.claudeProjects, cutoff: cutoff)
         events.append(contentsOf: scanCodex(root: paths.codexSessions, cutoff: cutoff))
         events.append(contentsOf: scanOpenCode(database: paths.openCodeDatabase, cutoff: cutoff))
+        events.append(contentsOf: scanAntigravity(roots: paths.antigravityConversations, cutoff: cutoff))
         var seen = Set<String>()
         var out: ArchiveDays = [:]
         var activity = ActivityMinutes(scannedAt: now)
@@ -859,12 +904,112 @@ public enum CostEstimator {
         }
     }
 
+    // MARK: Antigravity (~/.gemini/antigravity*/conversations/*.db)
+
+    /// Antigravity keeps one SQLite store per conversation. Each step's
+    /// `metadata` blob is an unpublished protobuf; the fields read here were
+    /// matched against real stores: field 1 is when the step was created
+    /// (seconds, nanos), field 9 the model call's usage — 1 model number,
+    /// 2 fresh input, 3 output (thinking included), 4 cache writes, 5 cache
+    /// reads, 11 the response id. The model's name comes from the store's
+    /// `gen_metadata`, keyed by the same model number.
+    ///
+    /// An install upgraded from an older one copies its conversations across,
+    /// so the same response can sit in two folders; the response id keeps it
+    /// from counting twice.
+    private static func scanAntigravity(roots: [URL], cutoff: Date) -> [TokenEvent] {
+        roots.flatMap { root in
+            walk(root, cutoff: cutoff, filter: { $0.pathExtension == "db" }, companion: "-wal") { url, _ in
+                antigravityEvents(in: url)
+            }
+        }
+    }
+
+    static func antigravityModels(in path: String) -> [Int: String] {
+        var models: [Int: String] = [:]
+        for row in readAntigravity(path, "SELECT data FROM gen_metadata") {
+            guard let blob = row.first ?? nil,
+                  let call = ProtoMessage(blob).message(1),
+                  let number = call.int(3),
+                  let name = call.string(19) ?? call.string(21),
+                  !name.isEmpty
+            else { continue }
+            models[number] = name
+        }
+        return models
+    }
+
+    /// The store is open in Antigravity while it runs; a plain read-only
+    /// open sees its `-wal`, and the immutable one still works when that is
+    /// refused.
+    private static func readAntigravity(_ path: String, _ query: String) -> [[Data?]] {
+        let rows = SQLiteRead.blobRows(inFile: path, query: query, immutable: false)
+        return rows.isEmpty ? SQLiteRead.blobRows(inFile: path, query: query) : rows
+    }
+
+    private static func antigravityEvents(in url: URL) -> [TokenEvent] {
+        let path = url.path
+        let conversation = url.deletingPathExtension().lastPathComponent
+        let models = antigravityModels(in: path)
+        let mode: CodingMode = path.contains("/antigravity-cli/") ? .cli : .ide
+        let workspace = antigravityWorkspace(
+            conversation: conversation,
+            summaries: url.deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("conversation_summaries.db"))
+        var out: [TokenEvent] = []
+        for row in readAntigravity(path, "SELECT metadata FROM steps WHERE metadata IS NOT NULL") {
+            guard let blob = row.first ?? nil else { continue }
+            let step = ProtoMessage(blob)
+            guard let usage = step.message(9),
+                  let seconds = step.message(1)?.int(1) ?? step.message(6)?.int(1)
+            else { continue }
+            let input = usage.int(2) ?? 0
+            let output = usage.int(3) ?? 0
+            let cacheWrite = usage.int(4) ?? 0
+            let cacheRead = usage.int(5) ?? 0
+            guard input + output + cacheWrite + cacheRead > 0 else { continue }
+            let number = usage.int(1)
+            let model = number.flatMap { models[$0] } ?? number.map { "antigravity-\($0)" } ?? "antigravity"
+            out.append(TokenEvent(
+                timestamp: Date(timeIntervalSince1970: TimeInterval(seconds)),
+                source: .antigravity,
+                model: model,
+                input: input,
+                output: output,
+                cacheWrite5m: cacheWrite,
+                cacheWrite1h: 0,
+                cacheRead: cacheRead,
+                dedupeKey: usage.string(11).flatMap { $0.isEmpty ? nil : "antigravity|\($0)" },
+                cwd: workspace,
+                mode: mode,
+                session: conversation))
+        }
+        return out
+    }
+
+    /// The folder the conversation worked in, from the install's summary
+    /// store (`["file:///Users/…/project"]`).
+    private static func antigravityWorkspace(conversation: String, summaries: URL) -> String? {
+        let safe = conversation.filter { $0.isHexDigit || $0 == "-" }
+        guard !safe.isEmpty else { return nil }
+        let rows = SQLiteRead.rows(
+            inFile: summaries.path,
+            query: "SELECT workspace_uris FROM conversation_summaries WHERE conversation_id = '\(safe)'")
+        guard let raw = rows.first?.first ?? nil,
+              let uris = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String],
+              let first = uris.first,
+              let url = URL(string: first), url.isFileURL
+        else { return nil }
+        return url.path
+    }
+
     // MARK: Shared plumbing
 
     private static func walk(
         _ root: URL,
         cutoff: Date,
         filter: @escaping (URL) -> Bool,
+        companion: String? = nil,
         parse: @escaping @Sendable (URL, ISO8601DateFormatter) -> [TokenEvent]) -> [TokenEvent]
     {
         // A root that is itself a link (`~/.claude/projects` kept in dotfiles
@@ -889,11 +1034,22 @@ public enum CostEstimator {
         for case let url as URL in enumerator {
             guard filter(url) else { continue }
             let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-            guard let mtime = values?.contentModificationDate, mtime >= cutoff else { continue }
+            guard var mtime = values?.contentModificationDate else { continue }
             // Size is part of the stamp: an append within the same mtime
             // second would otherwise serve a stale parse.
             let size = values?.fileSize ?? -1
-            let stamp = "\(mtime.timeIntervalSince1970)|\(size)"
+            var stamp = "\(mtime.timeIntervalSince1970)|\(size)"
+            // A SQLite store in WAL mode takes new rows in its `-wal` file and
+            // leaves the main file untouched until a checkpoint.
+            if let companion {
+                let side = URL(fileURLWithPath: url.path + companion)
+                let sideValues = try? side.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+                if let sideTime = sideValues?.contentModificationDate {
+                    mtime = max(mtime, sideTime)
+                    stamp += "|\(sideTime.timeIntervalSince1970)|\(sideValues?.fileSize ?? -1)"
+                }
+            }
+            guard mtime >= cutoff else { continue }
             visited.insert(url.path)
             lock.lock()
             let cached = cache[url.path]
@@ -1085,6 +1241,7 @@ extension ProviderID {
         case .claude: .claudeCode
         case .codex: .codexCLI
         case .opencodeGo: .openCode
+        case .antigravity: .antigravity
         default: nil
         }
     }

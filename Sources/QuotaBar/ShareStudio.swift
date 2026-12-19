@@ -114,9 +114,11 @@ enum ShareTier: String, CaseIterable {
         case (.white, .claudeCode): Color(red: 0.75, green: 0.30, blue: 0.20)
         case (.white, .codexCLI): Color(red: 0.12, green: 0.38, blue: 0.79)
         case (.white, .openCode): Color(red: 0.05, green: 0.45, blue: 0.40)
+        case (.white, .antigravity): Color(red: 0.42, green: 0.25, blue: 0.80)
         case (_, .claudeCode): Color(red: 0.96, green: 0.57, blue: 0.42)
         case (_, .codexCLI): Color(red: 0.52, green: 0.80, blue: 0.98)
         case (_, .openCode): Color(red: 0.45, green: 0.90, blue: 0.80)
+        case (_, .antigravity): Color(red: 0.74, green: 0.64, blue: 0.98)
         }
     }
 }

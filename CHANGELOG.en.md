@@ -5,6 +5,12 @@ Server moves, the website, and build or release scripts don't change the app its
 
 ## Unreleased
 
+### 2026-12-19
+
+#### Added
+
+- Local spend now includes Antigravity: the tokens of each model call are read from Antigravity's conversation records on this Mac, and the Antigravity card shows spend and tokens for today, yesterday and the recent window, also counted in the daily trend, Usage stats and Projects. Spend is estimated at Gemini's list prices and cannot see what a plan already includes; a conversation kept by both an old and a new install counts once. This usage stays on this Mac and is not uploaded.
+
 ### 2026-12-16
 
 #### Fixed

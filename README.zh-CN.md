@@ -49,9 +49,18 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.9**（2026-12-16） · 开发中 **1** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.9**（2026-12-16） · 开发中 **2** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
+<summary><b>2026-12-19</b> · 未发布 · 新增 1</summary>
+
+**新增**
+
+- 本机花费统计新增 Antigravity：从这台 Mac 上 Antigravity 的对话记录里读出每次模型调用的 token，Antigravity 卡片显示今日、昨日和近期的花费与 token，并计入每日趋势、用量统计和项目页。花费按 Gemini 的公开价格估算，不含套餐内已包含的部分；同一对话在新旧安装里各存一份时只算一次。这部分用量只留在本机，不上传。
+
+</details>
+
+<details>
 <summary><b>2026-12-16</b> · 未发布 · 修复 1</summary>
 
 **修复**
@@ -66,20 +75,6 @@ Gatekeeper 可以直接打开。
 **新增**
 
 - 新增 Command Code 卡片（[#15](https://github.com/QuotaBar/QuotaBar/issues/15)）：显示 5 小时和每周的滚动额度（按美元计）和每月额度，有充值余额时另列一行，套餐名来自订阅信息。已登录 Command Code CLI（`cmd login`）或在浏览器里登录 commandcode.ai 时自动读取；也可以在设置里粘贴 API Key 或 Cookie。
-
-</details>
-
-<details>
-<summary><b>2026-12-12</b> · 0.6.9 · 新增 1 · 调整 2</summary>
-
-**新增**
-
-- 新增「Gemini 应用」：显示在 gemini.google.com 聊天用的 5 小时和每周额度，和 Antigravity 分开计算。默认关闭；在设置 › 服务商里打开开关并同意系统授权，就会用浏览器里的 Google 登录自动读取，不用填写任何内容；Cookie 只发送给 gemini.google.com。
-
-**调整**
-
-- macOS 拦住浏览器数据、读不到其中的登录时，Claude、Claude Platform 和 Gemini 应用会说明是哪个浏览器，并提供「允许读取 Chrome」按钮，打开对应的系统开关；开启后自动继续读取。之前 Claude 只显示没有找到登录。
-- Antigravity 不再使用它保存的登录令牌：Google 的条款禁止第三方软件这样做，违反可能导致 Antigravity 被停用。现在优先用官方命令 `agy usage --json` 读取，需要 Antigravity CLI 1.5.22 或更高版本；读不到时，再向正在运行的 Antigravity 应用读取。没装 CLI、应用也没打开时，卡片会提示该怎么做。用 CLI 读取时，卡片不显示套餐和账号。
 
 </details>
 

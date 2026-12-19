@@ -50,9 +50,18 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.9** (2026-12-16) · **1** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.9** (2026-12-16) · **2** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-12-19</b> · Unreleased · 1 added</summary>
+
+**Added**
+
+- Local spend now includes Antigravity: the tokens of each model call are read from Antigravity's conversation records on this Mac, and the Antigravity card shows spend and tokens for today, yesterday and the recent window, also counted in the daily trend, Usage stats and Projects. Spend is estimated at Gemini's list prices and cannot see what a plan already includes; a conversation kept by both an old and a new install counts once. This usage stays on this Mac and is not uploaded.
+
+</details>
+
+<details>
 <summary><b>2026-12-16</b> · Unreleased · 1 fixed</summary>
 
 **Fixed**
@@ -67,20 +76,6 @@ Latest release **0.6.9** (2026-12-16) · **1** changes in development · [full c
 **Added**
 
 - New Command Code card ([#15](https://github.com/QuotaBar/QuotaBar/issues/15)): the rolling 5-hour and weekly limits, in dollars, and the monthly credits, with top-up credit on a line of its own when there is some and the plan named from the subscription. It is read on its own when the Command Code CLI is signed in (`cmd login`) or commandcode.ai is signed in in a browser; an API key or Cookie can be pasted in Settings too.
-
-</details>
-
-<details>
-<summary><b>2026-12-12</b> · 0.6.9 · 1 added · 2 changed</summary>
-
-**Added**
-
-- New Gemini app card: the 5-hour and weekly limits for chatting at gemini.google.com, counted apart from Antigravity's. It is off until you turn it on in Settings › Providers and allow the macOS prompt; it is then read with the browser's Google sign-in, with nothing to fill in, and the cookies go to gemini.google.com alone.
-
-**Changed**
-
-- When macOS blocks a browser's data and the sign-in in it can't be read, Claude, Claude Platform and the Gemini app name the browser and offer an "Allow reading Chrome" button that opens the system switch, then carry on once it is on. Claude only said no sign-in was found before.
-- Antigravity's saved sign-in token is no longer used: Google's terms forbid that in third-party software, and breaking them can get Antigravity access suspended. The quota now comes first from the official `agy usage --json` command, which needs Antigravity CLI 1.5.22 or later, then from the Antigravity app while it is open. With neither, the card says what to do. Read through the CLI, the card shows no plan or account.
 
 </details>
 

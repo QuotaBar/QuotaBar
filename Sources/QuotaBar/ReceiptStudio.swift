@@ -95,6 +95,7 @@ struct ReceiptData: Equatable {
         case .claudeCode: .claude
         case .codexCLI: .codex
         case .openCode: .opencodeGo
+        case .antigravity: .antigravity
         }
     }
 
@@ -103,6 +104,7 @@ struct ReceiptData: Equatable {
         case .claudeCode: "claude"
         case .codexCLI: "codex"
         case .openCode: "opencode-go"
+        case .antigravity: "antigravity"
         }
     }
 
@@ -145,6 +147,7 @@ struct ReceiptData: Equatable {
         case .claudeCode: "CLD"
         case .codexCLI: "CDX"
         case .openCode: "OPC"
+        case .antigravity: "AGY"
         case nil: "AGI"
         }
     }

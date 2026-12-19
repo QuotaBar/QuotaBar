@@ -83,8 +83,20 @@ public struct UsageArchive: Codable, Equatable, Sendable {
     /// When the logs were last read, and whether a full read has happened.
     public var lastScan: Date?
     public var fullScanDone = false
+    /// The CLIs the last full read covered (`CostSource` raw values). An
+    /// archive written before this was kept covered the first three; when a
+    /// new CLI is added, the next scan reads everything again so its history
+    /// is not limited to the days after the update.
+    public var fullScanSources: [String]?
 
     public init() {}
+
+    private static let originalSources = ["claudeCode", "codexCLI", "openCode"]
+
+    var coversEverySource: Bool {
+        let covered = Set(fullScanSources ?? Self.originalSources)
+        return CostSource.allCases.allSatisfy { covered.contains($0.rawValue) }
+    }
 
     // MARK: Keys
 
@@ -123,7 +135,10 @@ public struct UsageArchive: Codable, Equatable, Sendable {
             }
         }
         lastScan = scannedAt
-        if full { fullScanDone = true }
+        if full {
+            fullScanDone = true
+            fullScanSources = CostSource.allCases.map(\.rawValue)
+        }
     }
 
     public var firstDay: Date? {
@@ -135,7 +150,7 @@ public struct UsageArchive: Codable, Equatable, Sendable {
     /// Where the next scan should start: two days before the last one, so a
     /// session still being written at the last scan is read in full.
     public func incrementalCutoff(calendar: Calendar = .current) -> Date? {
-        guard fullScanDone, let lastScan else { return nil }
+        guard fullScanDone, coversEverySource, let lastScan else { return nil }
         let start = calendar.startOfDay(for: lastScan)
         return calendar.date(byAdding: .day, value: -2, to: start)
     }

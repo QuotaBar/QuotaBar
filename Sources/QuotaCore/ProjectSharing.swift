@@ -167,7 +167,7 @@ public enum RunUsagePlan {
         for (projectKey, sources) in archive.days[day] ?? [:] {
             let project = sharing.isPublic(projectKey) ? sharing.projects[projectKey]?.id : nil
             for (rawSource, modes) in sources {
-                guard let source = CostSource(rawValue: rawSource) else { continue }
+                guard let source = CostSource(rawValue: rawSource), source.syncsUsageToRun else { continue }
                 for (mode, entry) in modes {
                     var first = true
                     for (model, counts) in entry.models.sorted(by: { $0.key < $1.key }) where counts.allTokens > 0 || counts.usd > 0 {

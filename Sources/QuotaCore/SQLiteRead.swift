@@ -46,6 +46,43 @@ enum SQLiteRead {
         return out
     }
 
+    /// Like `rows`, but every column comes back as raw bytes, for tables that
+    /// keep binary blobs a text read would cut at the first zero byte.
+    static func blobRows(inFile path: String, query: String, immutable: Bool = true) -> [[Data?]] {
+        guard FileManager.default.fileExists(atPath: path) else { return [] }
+        var db: OpaquePointer?
+        let uri = immutable ? "file:\(path)?immutable=1" : "file:\(path)?mode=ro"
+        guard sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK
+        else {
+            sqlite3_close(db)
+            return []
+        }
+        defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 200)
+
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, query, -1, &statement, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(statement) }
+
+        var out: [[Data?]] = []
+        let columns = Int(sqlite3_column_count(statement))
+        while sqlite3_step(statement) == SQLITE_ROW {
+            var row: [Data?] = []
+            for index in 0..<columns {
+                let column = Int32(index)
+                if sqlite3_column_type(statement, column) == SQLITE_NULL {
+                    row.append(nil)
+                } else if let raw = sqlite3_column_blob(statement, column) {
+                    row.append(Data(bytes: raw, count: Int(sqlite3_column_bytes(statement, column))))
+                } else {
+                    row.append(Data())
+                }
+            }
+            out.append(row)
+        }
+        return out
+    }
+
     /// Opens `path` read-only and returns the first column of the first row,
     /// for a query bound with a single text parameter. nil on any failure —
     /// a locked or absent database must degrade, never throw.
