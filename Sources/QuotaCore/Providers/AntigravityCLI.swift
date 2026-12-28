@@ -23,6 +23,9 @@ enum AntigravityCLI {
         case missing
         /// Every agy here is older than `minimumVersion`.
         case outdated
+        /// Signed in, but Google gives nothing until the owner verifies the
+        /// account on its page.
+        case unverified(URL?)
         /// agy is signed out, or did not answer within a minute and a half.
         case failed
     }
@@ -111,12 +114,29 @@ enum AntigravityCLI {
             else { continue }
             sawVersion = true
             guard isSupported(version: String(decoding: version.output, as: UTF8.self)) else { continue }
-            guard let result = ToolRunner.run(agy, ["usage", "--json"], timeout: 90, in: folder, environment: environment),
-                  result.status == 0, let snapshot = try? parseReport(result.output)
+            // Why there is no quota is said on the error stream only.
+            let errors = folder.appendingPathComponent("errors")
+            fm.createFile(atPath: errors.path, contents: nil, attributes: [.posixPermissions: 0o600])
+            let handle = try? FileHandle(forWritingTo: errors)
+            defer { try? handle?.close() }
+            guard let result = ToolRunner.run(
+                agy, ["usage", "--json"], timeout: 90, in: folder, environment: environment, errorsTo: handle ?? .nullDevice)
             else { return .failed }
-            return .quota(snapshot)
+            if result.status == 0, let snapshot = try? parseReport(result.output) { return .quota(snapshot) }
+            return refusal((try? String(contentsOf: errors, encoding: .utf8)) ?? "")
         }
         return sawVersion ? .outdated : .failed
+    }
+
+    /// `Error: Eligibility check failed: … Verify your account to continue.`
+    /// and the page to do it on. Only a page of Google's sign-in is taken:
+    /// the card opens it.
+    static func refusal(_ errors: String) -> Reading {
+        guard errors.localizedCaseInsensitiveContains("verify your account") else { return .failed }
+        let page = errors.split(whereSeparator: \.isWhitespace).lazy
+            .compactMap { URL(string: String($0)) }
+            .first { $0.scheme == "https" && $0.host == "accounts.google.com" && $0.user == nil }
+        return .unverified(page)
     }
 
     /// `{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":

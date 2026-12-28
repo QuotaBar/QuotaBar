@@ -49,15 +49,16 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.9**（2026-12-16） · 开发中 **4** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.9**（2026-12-16） · 开发中 **5** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
-<summary><b>2026-12-28</b> · 未发布 · 修复 2</summary>
+<summary><b>2026-12-28</b> · 未发布 · 修复 3</summary>
 
 **修复**
 
 - Cursor 登录过期后，卡片不再一直显示「暂时无法确认当前订阅」却不更新：现在会说明登录已过期、该怎么续期。Cursor 应用（现名 Grok Build）没有登录或登录已过期时，自动改用浏览器里同一账号的 cursor.com 登录继续读取。
 - grok CLI 升级到 Grok Build 2、改用 Cursor 登录后，Grok 卡片不再每次刷新都读取失败：改为通过 CLI 自己的 `grok usage --json` 读取套餐用量。CLI 没有给出用量时，卡片会说明原因。
+- Google 要求先验证账号、不给 Antigravity 额度时，卡片会直接说明，并提供「验证账号」按钮打开 Google 的验证页面；之前只说没有返回额度，让人去检查登录。
 
 </details>
 

@@ -615,6 +615,21 @@ enum Snapshot {
             recovered.refreshOutcome = .allUpToDate
             render(island(recovered), to: url, name: "island-refreshed-all-up-to-date-\(suffix)", backing: backing)
 
+            // Google asks for the account to be verified: with an old reading
+            // and with none.
+            let refusal = ProviderError.accountVerification(L10n.t(
+                "Google wants this account verified before it gives Antigravity's quota.",
+                "Google 要求先验证这个账号，验证后才会提供 Antigravity 额度。"), page: nil).errorDescription ?? ""
+            let kept = UsageSnapshot(
+                windows: [UsageWindow(title: WindowTitle.forSeconds(18_000), usedPercent: 25, windowSeconds: 18_000)],
+                fetchedAt: Date().addingTimeInterval(-10 * 86_400))
+            for (name, phase) in [("stale", ProviderPhase.stale(kept, error: refusal)), ("failed", .failed(refusal))] {
+                let store = UsageStore.preview(
+                    enabled: [.antigravity], states: [.antigravity: phase],
+                    verificationPages: [.antigravity: URL(string: "https://accounts.google.com/")!])
+                render(ProviderCardView(store: store, id: .antigravity).frame(width: 320), to: url, name: "card-verify-\(name)-\(suffix)", backing: backing)
+                render(ProviderCallout(store: store, id: .antigravity), to: url, name: "callout-verify-\(name)-\(suffix)", backing: backing)
+            }
             let card = ProviderCardView(store: failingStore(), id: .claude)
                 .frame(width: 340)
                 .padding(12)

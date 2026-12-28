@@ -46,6 +46,14 @@ final class UsageStore: ObservableObject {
     /// The same for the browser sign-in Cursor falls back to.
     @Published private(set) var cursorBrowserNeedsAuthorization = false
     private var signInWait: Task<Void, Never>?
+    /// The provider's page to verify the account on, while its last read was
+    /// refused for want of that.
+    @Published private(set) var verificationPages: [ProviderID: URL] = [:]
+
+    func verifyAccount(_ id: ProviderID) {
+        if let page = verificationPages[id] { NSWorkspace.shared.open(page) }
+    }
+
     /// The browser macOS will not let this app look into, for the cards
     /// whose sign-in may be in it.
     @Published private(set) var lockedBrowsers: [ProviderID: String] = [:]
@@ -278,11 +286,13 @@ final class UsageStore: ObservableObject {
         ledger: UsageLedger = .empty,
         history: [ProviderID: [Double]] = [:],
         claudeCredential: LocalCredentials.ClaudeCredentialState? = nil,
-        claudeWebNeedsAuthorization: Bool = false) -> UsageStore
+        claudeWebNeedsAuthorization: Bool = false,
+        verificationPages: [ProviderID: URL] = [:]) -> UsageStore
     {
         let store = UsageStore(inert: true)
         store.claudeCredential = claudeCredential
         store.claudeWebNeedsAuthorization = claudeWebNeedsAuthorization
+        store.verificationPages = verificationPages
         store.enabled = enabled
         store.reported = states.compactMapValues(\.snapshot)
         store.states = states
@@ -678,6 +688,9 @@ final class UsageStore: ObservableObject {
 
     private func apply(_ id: ProviderID, _ result: Result<UsageSnapshot, Error>) {
         retrying.remove(id)
+        var page: URL?
+        if case let .failure(ProviderError.accountVerification(_, link)) = result { page = link }
+        if verificationPages[id] != page { verificationPages[id] = page }
         // The other kept Codex accounts are read on the same beat.
         if id == .codex { Task { await codexAccounts.readOthers() } }
         // And Claude Code's other config dirs' sign-ins.

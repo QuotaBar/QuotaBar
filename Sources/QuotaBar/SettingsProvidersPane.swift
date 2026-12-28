@@ -370,7 +370,7 @@ private struct CredentialEditor: View {
     /// Saving, clearing, authorising, signing in — what is left for a line of
     /// its own once the test and the console moved into the header.
     private var hasActions: Bool {
-        isManual || store.needsKeychainAuthorization(id) || BrowserLogin.supports(id) || needsGeminiSignIn
+        isManual || store.verificationPages[id] != nil || store.needsKeychainAuthorization(id) || BrowserLogin.supports(id) || needsGeminiSignIn
     }
 
     var body: some View {
@@ -575,6 +575,11 @@ private struct CredentialEditor: View {
 
             if store.needsKeychainAuthorization(id) {
                 Button(store.authorizeTitle(id)) { store.authorizeKeychain(id) }
+                    .glassAction(prominent: true)
+            }
+
+            if store.verificationPages[id] != nil {
+                Button(VerifyAccountButton.title) { store.verifyAccount(id) }
                     .glassAction(prominent: true)
             }
 

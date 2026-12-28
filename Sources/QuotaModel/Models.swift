@@ -1113,6 +1113,9 @@ public enum ProviderError: LocalizedError, Sendable {
     /// middle of, a sign-in server that did not answer — said as it is. The
     /// last reading stays on screen until the next refresh.
     case unavailable(String)
+    /// The provider holds the account back until its owner verifies it on
+    /// the provider's own page, which `page` opens.
+    case accountVerification(String, page: URL?)
 
     public var errorDescription: String? {
         switch self {
@@ -1127,6 +1130,8 @@ public enum ProviderError: LocalizedError, Sendable {
         case let .sessionExpired(message):
             return message
         case let .unavailable(message):
+            return message
+        case let .accountVerification(message, _):
             return message
         case let .notConfigured(hint):
             return L10n.t("Not configured. \(hint)", "尚未配置。\(hint)")

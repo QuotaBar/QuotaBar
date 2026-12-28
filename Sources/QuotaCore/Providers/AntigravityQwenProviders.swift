@@ -43,6 +43,10 @@ public struct AntigravityProvider: QuotaProvider {
             return .unavailable(L10n.t(
                 "The Antigravity CLI is too old to report its quota. Update `agy` to 1.5.22 or later.",
                 "Antigravity CLI 版本太旧，读不到额度。请把 `agy` 更新到 1.5.22 或更高版本。"))
+        case let .unverified(page):
+            return .accountVerification(L10n.t(
+                "Google wants this account verified before it gives Antigravity's quota.",
+                "Google 要求先验证这个账号，验证后才会提供 Antigravity 额度。"), page: page)
         case .failed:
             return .unavailable(L10n.t(
                 "The Antigravity CLI did not report a quota. Run `agy` in a terminal and check that it is signed in.",

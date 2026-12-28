@@ -122,7 +122,8 @@ enum ToolRunner {
 
     static func run(
         _ path: String, _ arguments: [String], timeout: TimeInterval = 20, in directory: URL? = nil,
-        environment overrides: [String: String] = [:]) -> (status: Int32, output: Data)?
+        environment overrides: [String: String] = [:],
+        errorsTo errors: FileHandle = .nullDevice) -> (status: Int32, output: Data)?
     {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
@@ -136,7 +137,7 @@ enum ToolRunner {
         process.environment = environment
         let stdout = Pipe()
         process.standardOutput = stdout
-        process.standardError = FileHandle.nullDevice
+        process.standardError = errors
         process.standardInput = FileHandle.nullDevice
         do { try process.run() } catch { return nil }
         let deadline = DispatchTime.now() + timeout

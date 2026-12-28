@@ -140,6 +140,7 @@ struct ProviderCardView: View {
             VStack(alignment: .leading, spacing: compact ? 4 : 9) {
                 if let error = phase?.errorMessage {
                     StaleReadingNote(reason: error, fetchedAt: snapshot.fetchedAt)
+                    if !forExport { VerifyAccountButton(store: store, id: id) }
                 }
                 if let sheet = snapshot.balance {
                     BalanceSheetView(store: store, id: id, sheet: sheet, compact: compact, expanded: expanded, forExport: forExport)
@@ -353,6 +354,7 @@ struct ProviderCardView: View {
             if store.needsKeychainAuthorization(id), !forExport {
                 AllowKeychainButton(store: store, id: id)
             }
+            if !forExport { VerifyAccountButton(store: store, id: id) }
         }
     }
 

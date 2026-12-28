@@ -50,15 +50,16 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.9** (2026-12-16) · **4** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.9** (2026-12-16) · **5** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
-<summary><b>2026-12-28</b> · Unreleased · 2 fixed</summary>
+<summary><b>2026-12-28</b> · Unreleased · 3 fixed</summary>
 
 **Fixed**
 
 - When Cursor's sign-in runs out, the card no longer keeps saying the current subscription could not be checked while never updating: it now says the sign-in has run out and how to renew it. When the Cursor app (now Grok Build) has no sign-in or its own has run out, a browser's cursor.com sign-in to the same account is read instead.
 - After the grok CLI updates to Grok Build 2 and signs in through Cursor, the Grok card no longer fails at every refresh: the plan usage is read with the CLI's own `grok usage --json`. When the CLI reports no figure, the card says so.
+- When Google wants the account verified before it gives Antigravity's quota, the card says so and has a Verify account button that opens Google's page. It used to say only that no quota was reported and to check the sign-in.
 
 </details>
 

@@ -91,6 +91,21 @@ struct AllowKeychainButton: View {
     }
 }
 
+/// Opens the provider's page to verify the account on; nothing when the last
+/// read did not ask for it.
+struct VerifyAccountButton: View {
+    let store: UsageStore
+    let id: ProviderID
+
+    static var title: String { L10n.t("Verify account", "验证账号") }
+
+    var body: some View {
+        if store.verificationPages[id] != nil {
+            CapsuleButton(title: Self.title) { store.verifyAccount(id) }
+        }
+    }
+}
+
 /// A white capsule to press on a dark card: what to do about an error, in
 /// panels that are never key, so a `Pressable`.
 struct CapsuleButton: View {

@@ -135,6 +135,34 @@ final class AntigravityCLITests: XCTestCase {
         guard case .failed = AntigravityCLI.read(executables: [signedOut.path]) else { return XCTFail() }
     }
 
+    func testAnAccountGoogleWantsVerifiedIsSaidWithItsPage() throws {
+        let errors = """
+        Error: Eligibility check failed: Your current account is not eligible for Antigravity. Verify your account to continue.
+
+        Please verify your account in your browser to continue:
+        https://accounts.google.com/v3/signin/continue?plt=abc&continue=https://developers.google.com/x&authuser
+        """
+        guard case let .unverified(page?) = AntigravityCLI.refusal(errors) else { return XCTFail() }
+        XCTAssertEqual(page.host, "accounts.google.com")
+        XCTAssertTrue(page.absoluteString.hasSuffix("&authuser"), "the whole link")
+        for other in ["http://accounts.google.com/x", "https://accounts.google.com.example.com/x", "https://a@accounts.google.com/x", ""] {
+            guard case .unverified(nil) = AntigravityCLI.refusal("Verify your account: \n" + other) else { return XCTFail(other) }
+        }
+        guard case .failed = AntigravityCLI.refusal("Error: not signed in https://accounts.google.com/x") else { return XCTFail() }
+
+        // From the error stream of a run that ends with 1.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let agy = folder.appendingPathComponent("agy").path
+        let script = "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.6.4; exit 0; fi\ncat >&2 <<'EOF'\n\(errors)\nEOF\nexit 1\n"
+        FileManager.default.createFile(atPath: agy, contents: Data(script.utf8), attributes: [.posixPermissions: 0o755])
+        let reading = AntigravityCLI.read(executables: [agy])
+        guard case .unverified(page) = reading else { return XCTFail("\(reading)") }
+        guard case .accountVerification(_, page: page) = AntigravityProvider.failure(cli: reading, local: .notRunning, appInstalled: false)
+        else { return XCTFail() }
+    }
+
     func testT3sCLIIsFoundActiveVersionFirst() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }

@@ -268,6 +268,7 @@ struct ProviderCallout: View {
             VStack(alignment: .leading, spacing: Design.space3) {
                 if let reason = phase?.errorMessage {
                     StaleReadingNote(reason: reason, fetchedAt: snapshot.fetchedAt)
+                    VerifyAccountButton(store: store, id: id)
                 }
                 // A prepaid account draws its balance and spend; the
                 // figure-only windows standing for it would be empty bars.
@@ -311,6 +312,7 @@ struct ProviderCallout: View {
                 }
             }
         }
+        VerifyAccountButton(store: store, id: id)
         if id == .claude {
             ClaudeAccountBar(store: store, signIns: store.claudeSignIns)
         }
