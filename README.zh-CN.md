@@ -49,9 +49,19 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.9**（2026-12-16） · 开发中 **2** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.9**（2026-12-16） · 开发中 **4** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
+<summary><b>2026-12-28</b> · 未发布 · 修复 2</summary>
+
+**修复**
+
+- Cursor 登录过期后，卡片不再一直显示「暂时无法确认当前订阅」却不更新：现在会说明登录已过期、该怎么续期。Cursor 应用（现名 Grok Build）没有登录或登录已过期时，自动改用浏览器里同一账号的 cursor.com 登录继续读取。
+- grok CLI 升级到 Grok Build 2、改用 Cursor 登录后，Grok 卡片不再每次刷新都读取失败：改为通过 CLI 自己的 `grok usage --json` 读取套餐用量。CLI 没有给出用量时，卡片会说明原因。
+
+</details>
+
+<details>
 <summary><b>2026-12-19</b> · 未发布 · 新增 1</summary>
 
 **新增**
@@ -66,15 +76,6 @@ Gatekeeper 可以直接打开。
 **修复**
 
 - 小米 MiMo 控制台已迁到 mimo.mi.com，读取和「浏览器登录…」都改用新地址；旧地址现在会被转走，MiMo 卡片读不到数据。之前保存的旧控制台登录不能继续用，卡片会提示重新登录一次。
-
-</details>
-
-<details>
-<summary><b>2026-12-16</b> · 0.6.9 · 新增 1</summary>
-
-**新增**
-
-- 新增 Command Code 卡片（[#15](https://github.com/QuotaBar/QuotaBar/issues/15)）：显示 5 小时和每周的滚动额度（按美元计）和每月额度，有充值余额时另列一行，套餐名来自订阅信息。已登录 Command Code CLI（`cmd login`）或在浏览器里登录 commandcode.ai 时自动读取；也可以在设置里粘贴 API Key 或 Cookie。
 
 </details>
 

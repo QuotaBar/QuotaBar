@@ -61,12 +61,20 @@ public enum GrokBot {
     static let statusURL = URL(string: "https://cursor.com/api/dashboard/get-sand-usage-status")!
 
     /// `cookie` is a whole Cookie header for cursor.com.
-    static func status(cookie: String) async throws -> Status {
-        try await HTTP.post(statusURL, headers: [
+    static func status(cookie: String, send: HTTPSend = HTTP.live) async throws -> Status {
+        let response = try await send("POST", statusURL, [
             "Accept": "application/json",
+            "Content-Type": "application/json",
             "Cookie": cookie,
             "Origin": "https://cursor.com",
-        ]).requireOK().json(Status.self)
+        ], Data("{}".utf8), 20).requireOK()
+        if isSignedOutPage(response.data) { throw ProviderError.unauthorized }
+        return try response.json(Status.self)
+    }
+
+    /// Without a session this route answers 200 with the dashboard's HTML.
+    static func isSignedOutPage(_ data: Data) -> Bool {
+        data.first { !" \n\r\t".utf8.contains($0) } == UInt8(ascii: "<")
     }
 
     /// Only accounts whose plan includes Grok Bot get the row: the endpoint
@@ -231,7 +239,7 @@ public enum GrokBot {
         password: (Bool) -> KeychainRead = readPassword) -> Lookup
     {
         guard let store else { return Lookup(state: .missing) }
-        if let active = store.active, let editor = editor(), accountID(sub: editor.subject) == active {
+        if let active = store.active, let editor = editor(), !editor.isExpired(), accountID(sub: editor.subject) == active {
             return Lookup(state: .available, session: editor, viaCursorApp: true)
         }
         if let token = Store.plaintext(store.accessToken) {

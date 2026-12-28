@@ -621,6 +621,12 @@ public enum LocalCredentials {
         public let email: String?
         /// The JWT's `sub`, the account the session belongs to.
         public let subject: String
+        /// When the token runs out, from its own `exp`. Only Cursor renews it.
+        public var expiresAt: Date? = nil
+
+        public func isExpired(now: Date = .now) -> Bool {
+            expiresAt.map { $0 <= now.addingTimeInterval(60) } ?? false
+        }
 
         /// The whole Cookie header. The composite carries "::" and the JWT's
         /// own characters, which must be percent-encoded to survive it.
@@ -659,7 +665,8 @@ public enum LocalCredentials {
         switch cursorLookup(interactive: false).state {
         case .missing: return "missing"
         case .needsAuthorization: return "needs authorization (press Allow keychain access in Settings › Cursor)"
-        case .available: return "available (Cursor.app's own sign-in)"
+        case .available:
+            return cursorSession()?.isExpired() == true ? "expired (opening Cursor renews it)" : "available (Cursor.app's own sign-in)"
         }
     }
 
@@ -758,7 +765,8 @@ public enum LocalCredentials {
         return CursorSession(
             sessionCookie: "\(sub)::\(accessToken)",
             email: (trimmedEmail?.isEmpty == false) ? trimmedEmail : nil,
-            subject: sub)
+            subject: sub,
+            expiresAt: (jwtPayload(accessToken)?["exp"] as? Double).map(Date.init(timeIntervalSince1970:)))
     }
 
     /// Decodes a single string claim from a JWT payload without verifying the
@@ -1155,6 +1163,26 @@ public enum LocalCredentials {
         return nil
     }
 
+    /// The grok CLI is signed in through Cursor, as Grok Build 2 does.
+    public static func grokHasUnifiedSignIn() -> Bool {
+        guard let data = try? Data(contentsOf: home.appendingPathComponent(".grok/auth.json")),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return false }
+        return grokHasUnifiedSignIn(in: root)
+    }
+
+    static func grokHasUnifiedSignIn(in root: [String: Any]) -> Bool {
+        root.contains { scope, value in
+            guard let entry = value as? [String: Any], let key = entry["key"] as? String else { return false }
+            return !key.isEmpty && isCursorIssued(scope: scope, entry)
+        }
+    }
+
+    private static func isCursorIssued(scope: String, _ entry: [String: Any]) -> Bool {
+        scope.lowercased().hasPrefix("cursor::")
+            || (entry["oidc_issuer"] as? String).flatMap { URL(string: $0)?.host } == "cursor.com"
+    }
+
     /// Two shapes. Early grok CLIs wrote a flat file with the token at the
     /// top level. 1.0.x keys the file by issuer —
     /// `"https://auth.x.ai::<client-id>": { "key": …, "expires_at": …, … }`
@@ -1169,6 +1197,11 @@ public enum LocalCredentials {
         grokAuth(in: root, now: now)?.accessToken
     }
 
+    ///
+    /// Grok Build 2 (the unified build Cursor became) signs in through Cursor
+    /// and keeps `"cursor::session"` in the same file, whose `key` is a token
+    /// for Cursor's servers. The billing endpoint refuses it, so it is never
+    /// taken for the xAI one; `GrokUnifiedCLI` reads the usage for it.
     static func grokAuth(in root: [String: Any], now: Date = Date()) -> GrokAuth? {
         for key in ["access_token", "accessToken", "token", "api_key"] {
             if let token = root[key] as? String, !token.isEmpty {
@@ -1177,8 +1210,8 @@ public enum LocalCredentials {
         }
         var live: [(expires: Date, auth: GrokAuth)] = []
         var expired: [(expires: Date, auth: GrokAuth)] = []
-        for value in root.values {
-            guard let entry = value as? [String: Any],
+        for (scope, value) in root {
+            guard let entry = value as? [String: Any], !isCursorIssued(scope: scope, entry),
                   let token = entry["key"] as? String, !token.isEmpty
             else { continue }
             let expiry = Dates.parseISO(entry["expires_at"] as? String)

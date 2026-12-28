@@ -43,6 +43,8 @@ final class UsageStore: ObservableObject {
     @Published private(set) var geminiNeedsAuthorization = false
     /// The same for Command Code's browser sign-in, when no key is had.
     @Published private(set) var commandCodeNeedsAuthorization = false
+    /// The same for the browser sign-in Cursor falls back to.
+    @Published private(set) var cursorBrowserNeedsAuthorization = false
     private var signInWait: Task<Void, Never>?
     /// The browser macOS will not let this app look into, for the cards
     /// whose sign-in may be in it.
@@ -76,7 +78,7 @@ final class UsageStore: ObservableObject {
         case .claude: claudeNeedsAuthorization || claudeOthersNeedAuthorization || claudeWebNeedsAuthorization
         case .grok: grokBotCredential == .needsAuthorization
         case .qoder: qoderCredential == .needsAuthorization
-        case .cursor: cursorCredential == .needsAuthorization && config.credential(for: .cursor) == nil
+        case .cursor: (cursorCredential == .needsAuthorization || cursorBrowserNeedsAuthorization) && config.credential(for: .cursor) == nil
         case .zed: zedSignInState() == .needsAuthorization && config.credential(for: .zed) == nil
         case .claudePlatform: claudeConsoleNeedsAuthorization && config.credential(for: .claudePlatform) == nil
         case .geminiApp: geminiNeedsAuthorization
@@ -785,7 +787,7 @@ final class UsageStore: ObservableObject {
     /// Re-evaluates which providers have usable credentials.
     func refreshConfigured() {
         Task { [config] in
-            let (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, commandCode, locked, grokBot, qoder, cursor) = await Task.detached(priority: .utility) {
+            let (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, commandCode, locked, grokBot, qoder, cursor, cursorBrowser) = await Task.detached(priority: .utility) {
                 let ready = Set(ProviderID.allCases.filter {
                     ProviderRegistry.make($0).isConfigured(config: config)
                 })
@@ -808,13 +810,14 @@ final class UsageStore: ObservableObject {
                 // The Claude page reads the Console's API credit as well.
                 var locked: [ProviderID: String] = [:]
                 for (id, card) in [(ProviderID.claude, ProviderID.claude), (.claudePlatform, .claude),
-                                   (.claudePlatform, .claudePlatform), (.geminiApp, .geminiApp), (.commandCode, .commandCode)] where config.isEnabled(card) {
+                                   (.claudePlatform, .claudePlatform), (.geminiApp, .geminiApp), (.commandCode, .commandCode), (.cursor, .cursor)] where config.isEnabled(card) {
                     locked[id] = ClaudeWebSession.lockedBrowser(for: id, config: config)
                 }
                 let grokBot = GrokBot.sessionState()
                 let qoder = QoderApp.sessionState()
                 let cursor = LocalCredentials.cursorSessionState()
-                return (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, commandCode, locked, grokBot, qoder, cursor)
+                let cursorBrowser = config.isEnabled(.cursor) && CursorProvider.browserNeedsAuthorization(config: config)
+                return (ready, local, sources, claude, claudeOthers, claudeWeb, console, gemini, commandCode, locked, grokBot, qoder, cursor, cursorBrowser)
             }.value
             self.configured = ready
             self.signedInLocally = local
@@ -830,6 +833,7 @@ final class UsageStore: ObservableObject {
             self.grokBotCredential = grokBot
             self.qoderCredential = qoder
             self.cursorCredential = cursor
+            self.cursorBrowserNeedsAuthorization = cursorBrowser
         }
     }
 
@@ -918,6 +922,7 @@ final class UsageStore: ObservableObject {
     /// The same, for whichever item `needsKeychainAuthorization(id)` is about.
     func authorizeKeychain(_ id: ProviderID) {
         let browsers = id == .geminiApp || id == .claudePlatform || id == .commandCode
+            || (id == .cursor && cursorCredential != .needsAuthorization)
             || (id == .claude && !claudeNeedsAuthorization && !claudeOthersNeedAuthorization)
         guard browsers else { return readAuthorized(id) }
         Task {
@@ -967,7 +972,7 @@ final class UsageStore: ObservableObject {
             }
         case .cursor:
             Task {
-                _ = await LocalCredentials.authorizeCursorAsync()
+                await CursorProvider.authorizeAsync(browser: cursorCredential != .needsAuthorization)
                 // Grok Bot reads Cursor.app's session too when it is the
                 // same account.
                 refresh([.cursor, .grok])

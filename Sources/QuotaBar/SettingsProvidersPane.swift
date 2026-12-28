@@ -496,8 +496,8 @@ private struct CredentialEditor: View {
                     if id == .qoder, store.needsKeychainAuthorization(.qoder) {
                         Text(QoderApp.authorizationHint)
                     }
-                    if id == .cursor, store.needsKeychainAuthorization(.cursor) {
-                        Text(LocalCredentials.cursorAuthorizationHint)
+                    if id == .cursor, store.needsKeychainAuthorization(.cursor), store.lockedBrowser(id) == nil {
+                        Text(store.cursorBrowserNeedsAuthorization ? ClaudeWebSession.authorizationHint : LocalCredentials.cursorAuthorizationHint)
                     }
                     if id == .zed, store.needsKeychainAuthorization(.zed) {
                         Text(ZedProvider.authorizationHint)

@@ -450,7 +450,7 @@ public struct GrokProvider: QuotaProvider {
 
     public func isConfigured(config: ConfigStore) -> Bool {
         config.credential(for: .grok) != nil || LocalCredentials.grokAccessToken() != nil
-            || GrokBot.isSignedIn()
+            || LocalCredentials.grokHasUnifiedSignIn() || GrokBot.isSignedIn()
     }
 
     public func fetch(config: ConfigStore) async throws -> UsageSnapshot {
@@ -462,13 +462,25 @@ public struct GrokProvider: QuotaProvider {
         if config.credential(for: .grok) == nil,
            let local, let identity = XSubscriptionClient.grokIdentity(local)
         {
-            let editor = try? CursorProvider().cookieHeader(config)
+            let kept = SnapshotCache.shared.snapshot(for: .grok)
+            let shownBefore = kept?.xSubscription?.verifiedIdentity == identity
+            let editor = CursorProvider().cookieHeader(config)
             let bot = GrokBot.lookup(interactive: false).session?.cookieHeader
             var cookies: [String] = []
             for cookie in [editor, bot].compactMap({ $0 }) where !cookies.contains(cookie) { cookies.append(cookie) }
+            // Cursor.app's session has run out: a browser's may still read
+            // the subscription this card showed.
+            if editor == nil, shownBefore, CursorProvider.couldUseBrowser(config) {
+                cookies += CursorProvider.browserSignIns(subject: LocalCredentials.cursorSession()?.subject).found.map(\.cookie)
+            }
+            // Not when Cursor is gone from this Mac: nothing is left to renew.
+            var signedOut = cookies.isEmpty && LocalCredentials.cursorSession() != nil
             for cookie in cookies {
                 let shared = await XSubscriptionClient.read(cookie: cookie, account: local.email)
-                let kept = SnapshotCache.shared.snapshot(for: .grok)
+                if shared.signedOut {
+                    signedOut = true
+                    continue
+                }
                 if let snapshot = shared.snapshot, snapshot.xSubscription?.verifiedIdentity == identity {
                     if XSubscriptionClient.lostUsage(snapshot, kept: kept) { throw XSubscriptionClient.lostUsageError }
                     return snapshot
@@ -477,13 +489,21 @@ public struct GrokProvider: QuotaProvider {
                 // card showed this subscription a moment ago, and the CLI's
                 // own credits are not what it reads.
                 let unverified = shared.snapshot != nil && shared.snapshot?.xSubscription?.verifiedIdentity == nil
-                if shared.migrationUnavailable || unverified,
-                   kept?.xSubscription?.verifiedIdentity == identity {
+                if shared.migrationUnavailable || unverified, shownBefore {
                     throw ProviderError.network(L10n.t(
                         "The shared subscription could not be checked this time.",
                         "这次暂时无法确认共享订阅。"))
                 }
             }
+            // Said as it is, instead of "this time" at every refresh.
+            if signedOut, shownBefore, !LocalCredentials.grokHasUnifiedSignIn() { throw ProviderError.sessionExpired(CursorProvider.signedOutHint) }
+        }
+        // Signed in through Cursor, with no xAI token that is still good: that
+        // CLI no longer renews one, so it is asked for the usage itself.
+        if config.credential(for: .grok) == nil, LocalCredentials.grokHasUnifiedSignIn(),
+           local.map({ ($0.expiresAt ?? .distantFuture) <= Date().addingTimeInterval(60) }) ?? true
+        {
+            return try await Self.unified(config)
         }
         // Run out after six hours away from the grok CLI: have it renew.
         var renewal: CLIRenewal.Outcome?
@@ -513,6 +533,17 @@ public struct GrokProvider: QuotaProvider {
         if case let .row(window, _, _)? = try? await bot.value {
             snapshot.windows.append(window)
         }
+        return snapshot
+    }
+
+    private static func unified(_ config: ConfigStore) async throws -> UsageSnapshot {
+        let shown = config.isEnabled(.cursor) && CursorProvider().isConfigured(config: config)
+        async let bot = try? GrokBot.readingForGrokCard(cursorCardShown: shown)
+        let reading = await GrokUnifiedCLI.read()
+        guard case var .usage(snapshot) = reading else {
+            return try withoutCredits(.usageUnavailable(GrokUnifiedCLI.message(reading)), bot: await bot)
+        }
+        if case let .row(window, _, _)? = await bot { snapshot.windows.append(window) }
         return snapshot
     }
 

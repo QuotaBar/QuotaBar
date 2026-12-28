@@ -503,8 +503,8 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
                 "可选覆盖；留空则读取 ~/.grok/auth.json（grok CLI 登录后生成）。用 SuperGrok 开通的 Grok Bot 从 Grok Bot 应用读取。")
         case .cursor:
             return L10n.t(
-                "Automatic if Cursor.app is signed in. Otherwise paste the WorkosCursorSessionToken cookie (DevTools → Application → Cookies → cursor.com).",
-                "已登录 Cursor.app 时自动读取；否则粘贴 WorkosCursorSessionToken cookie（开发者工具 → 应用 → Cookie → cursor.com）。")
+                "Automatic if Cursor (now Grok Build) or a browser is signed in to cursor.com. Otherwise paste the WorkosCursorSessionToken cookie (DevTools → Application → Cookies → cursor.com).",
+                "已登录 Cursor（现名 Grok Build）或在浏览器里登录 cursor.com 时自动读取；否则粘贴 WorkosCursorSessionToken cookie（开发者工具 → 应用 → Cookie → cursor.com）。")
         case .kimi:
             return L10n.t(
                 "1. Automatic if the Kimi Code app or CLI (`kimi`) is signed in, China or Global edition; QuotaBar renews the sign-in Kimi Code uses while QuotaBar runs. The older Python CLI's sign-in in ~/.kimi is only read.\n2. Or paste a Kimi Code API key, from the Kimi Code console of your edition (kimi.com or kimi.ai).\n3. Or paste a kimi-auth cookie from kimi.com or kimi.ai (DevTools → Application → Cookies); the edition is found by itself.\nSomething pasted is used before the sign-in on this Mac.",

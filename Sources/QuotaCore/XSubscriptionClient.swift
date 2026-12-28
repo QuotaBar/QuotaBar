@@ -79,6 +79,9 @@ enum XSubscriptionClient {
         let migrated: Bool
         let snapshot: UsageSnapshot?
         var migrationUnavailable = false
+        /// cursor.com does not know this session: signed out or run out,
+        /// which waiting does not mend, unlike a request that failed.
+        var signedOut = false
     }
 
     struct Bridge: Decodable {
@@ -144,9 +147,15 @@ enum XSubscriptionClient {
         @Sendable func get(_ url: URL, method: String = "POST", body: String = "{}") async -> Data? {
             try? await send(method, url, headers, method == "POST" ? Data(body.utf8) : nil, 20).requireOK().data
         }
-        async let meData = get(unifiedMeURL)
+        async let meReply = try? send("POST", unifiedMeURL, headers, Data("{}".utf8), 20)
         async let planData = get(planURL)
-        let me = await meData.flatMap { try? JSONDecoder().decode(UnifiedMe.self, from: $0) }
+        let meResponse = await meReply
+        // The one route here that says so: without a session the others
+        // answer 200 with the dashboard's HTML.
+        if meResponse?.status == 401, sand == nil {
+            return Probe(migrated: false, snapshot: nil, migrationUnavailable: true, signedOut: true)
+        }
+        let me = (try? meResponse?.requireOK().data).flatMap { try? JSONDecoder().decode(UnifiedMe.self, from: $0) }
         let plan = await planData.flatMap { try? JSONDecoder().decode(Plan.self, from: $0) }
         // The old isUnifiedBillingUser flag existed on SuperGrok before The X
         // Subscription. Only the dashboard's explicit completed migration or

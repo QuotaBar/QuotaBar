@@ -234,6 +234,7 @@ enum Diagnostics {
         } else {
             out += "Grok     missing\n"
         }
+        if LocalCredentials.grokHasUnifiedSignIn() { out += "         signed in through Cursor (Grok Build 2)\n" }
         if let renewal = GrokCLIRenewal.lastAttempt {
             out += "         last renewal by the grok CLI: \(renewal.outcome), \(Int(-renewal.at.timeIntervalSinceNow / 60)) min ago\n"
         }

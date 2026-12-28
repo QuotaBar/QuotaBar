@@ -5,31 +5,114 @@ import Foundation
 public struct CursorProvider: QuotaProvider {
     public let id = ProviderID.cursor
 
+    /// Tests answer in its place.
+    var send: HTTPSend = HTTP.live
+
+    public init() {}
+
+    /// Three sources, in this order: a cookie pasted in Settings, which is a
+    /// deliberate override and the only one used while it is there; the
+    /// session Cursor.app (now Grok Build.app, with the same data) keeps; and
+    /// a browser's cursor.com sign-in, for when the app has none or its own
+    /// has run out, which only opening the app renews.
     public func isConfigured(config: ConfigStore) -> Bool {
-        // A manually pasted cookie wins so the user can override a stale local
-        // session; otherwise fall back to the session Cursor.app established,
-        // even one still waiting for the keychain, so its card can ask.
         config.credential(for: .cursor) != nil || LocalCredentials.cursorSessionState() != .missing
+            || !ClaudeWebSession.sources(.cursor).isEmpty
     }
 
-    /// The value for the WorkosCursorSessionToken cookie. A pasted credential
-    /// is used verbatim; otherwise it is composed from Cursor.app's own
-    /// signed-in session, which stores the token as `sub::JWT`.
-    func cookieHeader(_ config: ConfigStore) throws -> String {
-        if let raw = config.credential(for: .cursor) {
-            if raw.lowercased().contains("workoscursorsessiontoken=") {
-                return raw
+    /// The value for the WorkosCursorSessionToken cookie, from a pasted
+    /// credential, used verbatim.
+    static func pastedCookie(_ config: ConfigStore) -> String? {
+        config.credential(for: .cursor).map { raw in
+            raw.lowercased().contains("workoscursorsessiontoken=") ? raw : "WorkosCursorSessionToken=\(raw)"
+        }
+    }
+
+    /// What is pasted, else Cursor.app's session while it is good.
+    func cookieHeader(_ config: ConfigStore) -> String? {
+        if let pasted = Self.pastedCookie(config) { return pasted }
+        guard let session = LocalCredentials.cursorSession(), !session.isExpired() else { return nil }
+        return session.cookieHeader
+    }
+
+    // MARK: A browser's sign-in
+
+    struct BrowserSignIn: Sendable {
+        let cookie: String
+        let browser: String
+    }
+
+    /// The browsers' sign-ins worth sending. `subject` is the account
+    /// Cursor.app is signed in to: another account's figures must not turn
+    /// up on its card because its session ran out. Never prompts.
+    static func browserSignIns(subject: String?) -> (found: [BrowserSignIn], refused: Bool) {
+        var found: [BrowserSignIn] = [], refused = false
+        for source in ClaudeWebSession.sources(.cursor) {
+            switch ClaudeWebSession.read(source, interactive: false, site: .cursor) {
+            case .refused: refused = true
+            case .missing: continue
+            case let .session(session):
+                guard let value = session.cookies[ClaudeWebSession.Site.cursor.sessionCookie],
+                      isUsable(cookieValue: value, subject: subject)
+                else { continue }
+                found.append(BrowserSignIn(cookie: session.header, browser: source.name))
             }
-            return "WorkosCursorSessionToken=\(raw)"
         }
+        return (found, refused)
+    }
+
+    /// The cookie is `<user id>::<JWT>`, percent-encoded or not. One past its
+    /// own expiry is not sent.
+    static func isUsable(cookieValue: String, subject: String?, now: Date = .now) -> Bool {
+        let value = cookieValue.removingPercentEncoding ?? cookieValue
+        guard let split = value.range(of: "::"),
+              let session = LocalCredentials.makeCursorSession(accessToken: String(value[split.upperBound...]), email: nil),
+              !session.isExpired(now: now)
+        else { return false }
+        return subject.map { userID($0) == userID(session.subject) } ?? true
+    }
+
+    /// `auth0|user_01…` and `user_01…` are the same account.
+    private static func userID(_ subject: String) -> Substring {
+        subject.split(separator: "|").last ?? ""
+    }
+
+    /// Whether the card would look in a browser: nothing pasted, and nothing
+    /// good, or waiting for its own button, in Cursor.app.
+    static func couldUseBrowser(_ config: ConfigStore) -> Bool {
+        guard config.credential(for: .cursor) == nil else { return false }
         let local = LocalCredentials.cursorLookup(interactive: false)
-        if let session = local.session {
-            return session.cookieHeader
+        switch local.state {
+        case .needsAuthorization: return false
+        case .missing: return true
+        case .available: return local.session?.isExpired() ?? true
         }
-        if local.state == .needsAuthorization {
-            throw ProviderError.needsAuthorization(hint: LocalCredentials.cursorAuthorizationHint)
+    }
+
+    /// The keychain button is due for the browser's sign-in.
+    public static func browserNeedsAuthorization(config: ConfigStore) -> Bool {
+        couldUseBrowser(config) && ClaudeWebSession.needsAuthorization(.cursor)
+    }
+
+    /// The keychain dialog, for whichever sign-in waits on it. A button's, only.
+    public static func authorizeAsync(browser: Bool) async {
+        guard browser else {
+            _ = await LocalCredentials.authorizeCursorAsync()
+            return
         }
-        throw ProviderError.notConfigured(hint: ProviderID.cursor.setupHint)
+        _ = await Task.detached(priority: .userInitiated) { ClaudeWebSession.authorize(.cursor) }.value
+    }
+
+    static var signedOutHint: String {
+        L10n.t(
+            "Cursor's sign-in has run out. Open Cursor (now Grok Build) once and it renews it, or sign in at cursor.com in a browser.",
+            "Cursor 的登录已过期。打开一次 Cursor（现名 Grok Build），它会自己续期；也可以在浏览器里登录 cursor.com。")
+    }
+
+    static var pastedSignedOutHint: String {
+        L10n.t(
+            "The Cursor cookie pasted in Settings has run out. Paste a new one, or clear it to use the sign-in on this Mac.",
+            "设置里粘贴的 Cursor Cookie 已失效。重新粘贴，或清除后改用本机的登录。")
     }
 
     // MARK: Response shape
@@ -69,16 +152,59 @@ public struct CursorProvider: QuotaProvider {
     }
 
     public func fetch(config: ConfigStore) async throws -> UsageSnapshot {
-        let cookie = try cookieHeader(config)
+        if let pasted = Self.pastedCookie(config) {
+            do { return try await read(cookie: pasted) } catch ProviderError.unauthorized {
+                throw ProviderError.sessionExpired(Self.pastedSignedOutHint)
+            }
+        }
+        let local = LocalCredentials.cursorLookup(interactive: false)
+        if local.state == .needsAuthorization {
+            throw ProviderError.needsAuthorization(hint: LocalCredentials.cursorAuthorizationHint)
+        }
+        return try await fetch(
+            app: local.session, browsers: { Self.browserSignIns(subject: $0) },
+            locked: { ClaudeWebSession.lockedBrowser(for: id, config: config) })
+    }
+
+    /// The app's session, then the browsers', each only once the one before
+    /// it is signed out. Any other failure is cursor.com's answer, and the
+    /// next sign-in would not change it.
+    func fetch(
+        app: LocalCredentials.CursorSession?,
+        browsers: (String?) -> (found: [BrowserSignIn], refused: Bool),
+        locked: () -> String? = { nil }) async throws -> UsageSnapshot
+    {
+        if let app, !app.isExpired() {
+            do { return try await read(cookie: app.cookieHeader) } catch ProviderError.unauthorized {}
+        }
+        let web = browsers(app?.subject)
+        for signIn in web.found {
+            do {
+                var snapshot = try await read(cookie: signIn.cookie)
+                snapshot.source = signIn.browser
+                return snapshot
+            } catch ProviderError.unauthorized {}
+        }
+        if web.refused { throw ProviderError.needsAuthorization(hint: ClaudeWebSession.authorizationHint) }
+        if app != nil || !web.found.isEmpty { throw ProviderError.sessionExpired(Self.signedOutHint) }
+        if let browser = locked() {
+            throw ProviderError.needsAuthorization(hint: ClaudeWebSession.lockedHint(browser))
+        }
+        throw ProviderError.notConfigured(hint: ProviderID.cursor.setupHint)
+    }
+
+    /// Throws `.unauthorized` when cursor.com does not know the session.
+    func read(cookie: String) async throws -> UsageSnapshot {
         let headers = ["Accept": "application/json", "Cookie": cookie]
 
         // Grok Bot's weekly allowance, from the dashboard endpoint the usage
         // summary does not cover. Best effort, like the account: an account
         // without Grok Bot, or a stalled endpoint, must not cost the card its
         // plan numbers.
-        let sand = try? await GrokBot.status(cookie: cookie)
+        let sand = try? await GrokBot.status(cookie: cookie, send: send)
 
-        let shared = await XSubscriptionClient.read(cookie: cookie, account: nil, sand: sand)
+        let shared = await XSubscriptionClient.read(cookie: cookie, account: nil, sand: sand, send: send)
+        if shared.signedOut { throw ProviderError.unauthorized }
         if shared.migrated {
             guard let snapshot = shared.snapshot else {
                 throw ProviderError.usageUnavailable(L10n.t(
@@ -97,9 +223,9 @@ public struct CursorProvider: QuotaProvider {
         }
 
         let summaryURL = URL(string: "https://cursor.com/api/usage-summary")!
-        let response = try await HTTP.get(summaryURL, headers: headers).requireOK()
+        let response = try await send("GET", summaryURL, headers, nil, 20).requireOK()
         let summary = try response.json(Summary.self)
-        let account = try? await HTTP.get(URL(string: "https://cursor.com/api/auth/me")!, headers: headers)
+        let account = try? await send("GET", URL(string: "https://cursor.com/api/auth/me")!, headers, nil, 20)
             .requireOK().json(Me.self)
 
         return Self.snapshot(from: summary, account: account?.email, sand: sand)

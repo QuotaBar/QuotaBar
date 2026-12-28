@@ -50,9 +50,19 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.9** (2026-12-16) · **2** changes in development · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.9** (2026-12-16) · **4** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-12-28</b> · Unreleased · 2 fixed</summary>
+
+**Fixed**
+
+- When Cursor's sign-in runs out, the card no longer keeps saying the current subscription could not be checked while never updating: it now says the sign-in has run out and how to renew it. When the Cursor app (now Grok Build) has no sign-in or its own has run out, a browser's cursor.com sign-in to the same account is read instead.
+- After the grok CLI updates to Grok Build 2 and signs in through Cursor, the Grok card no longer fails at every refresh: the plan usage is read with the CLI's own `grok usage --json`. When the CLI reports no figure, the card says so.
+
+</details>
+
+<details>
 <summary><b>2026-12-19</b> · Unreleased · 1 added</summary>
 
 **Added**
@@ -67,15 +77,6 @@ Latest release **0.6.9** (2026-12-16) · **2** changes in development · [full c
 **Fixed**
 
 - Xiaomi MiMo's console moved to mimo.mi.com, and reading and Sign in in a browser… now use it; the old address redirects there, so the MiMo card could not read anything. A sign-in saved for the old console no longer works, and the card asks for one new sign-in.
-
-</details>
-
-<details>
-<summary><b>2026-12-16</b> · 0.6.9 · 1 added</summary>
-
-**Added**
-
-- New Command Code card ([#15](https://github.com/QuotaBar/QuotaBar/issues/15)): the rolling 5-hour and weekly limits, in dollars, and the monthly credits, with top-up credit on a line of its own when there is some and the plan named from the subscription. It is read on its own when the Command Code CLI is signed in (`cmd login`) or commandcode.ai is signed in in a browser; an API key or Cookie can be pasted in Settings too.
 
 </details>
 

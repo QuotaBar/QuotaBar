@@ -69,6 +69,11 @@ public enum ClaudeWebSession {
             host: "commandcode.ai", inApp: false, sessionCookie: "__Secure-commandcode_prod_.session_token",
             wanted: ["__Secure-commandcode_prod_.session_token"])
 
+        /// The dashboard's session, for when Cursor.app's own has run out.
+        static let cursor = Site(
+            host: "cursor.com", inApp: false, sessionCookie: "WorkosCursorSessionToken",
+            wanted: ["WorkosCursorSessionToken"])
+
         /// The SQL condition on a Chromium (`host_key`) or Firefox (`host`) row.
         func matches(_ column: String) -> String {
             let own = "\(column) = '\(host)' or \(column) like '%.\(host)'"
@@ -115,6 +120,7 @@ public enum ClaudeWebSession {
         case .claudePlatform: .console
         case .geminiApp: .gemini
         case .commandCode: .commandCode
+        case .cursor: .cursor
         default: nil
         }
     }
@@ -125,6 +131,7 @@ public enum ClaudeWebSession {
         guard let site = site(for: id), sources(site).isEmpty else { return nil }
         if id == .claude, !ClaudeProvider.couldUseWeb(config) { return nil }
         if id == .commandCode, CommandCodeProvider().hasKey(config: config) { return nil }
+        if id == .cursor, !CursorProvider.couldUseBrowser(config) { return nil }
         return lockedBrowsers().first?.name
     }
 
@@ -164,6 +171,7 @@ public enum ClaudeWebSession {
         sourcesMemo.store(nil, .console)
         sourcesMemo.store(nil, .gemini)
         sourcesMemo.store(nil, .commandCode)
+        sourcesMemo.store(nil, .cursor)
     }
 
     public static var exists: Bool { !sources().isEmpty }
