@@ -7,6 +7,61 @@ import XCTest
 final class MoreProvidersTests: XCTestCase {
     private func json(_ text: String) -> Data { Data(text.utf8) }
 
+    /// bl 2.30.0, monthly-only Token Plan with no usage yet.
+    func testAlibabaTokenPlanMonthlyZeroIsAReading() throws {
+        let body = json(#"{"per1MonthPercentage":0,"per1MonthResetTime":1800000000000,"hasQuotaData":true}"#)
+        let snapshot = try AlibabaProvider.parseTokenPlan(body)
+        XCTAssertEqual(snapshot.planName, "Token Plan")
+        XCTAssertEqual(snapshot.windows.map(\.usedPercent), [0])
+        XCTAssertEqual(snapshot.windows.first?.windowSeconds, 2_592_000)
+        XCTAssertEqual(snapshot.windows.first?.resetsAt, Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    func testAlibabaTokenPlanPairsResetsAndSortsByDuration() throws {
+        let body = json(#"{"per1WeekPercentage":1,"per1DayPercentage":0.25,"per5HourPercentage":0.125,"per5HourResetTime":1800000000000,"per1MonthResetTime":1810000000000,"hasQuotaData":true}"#)
+        let windows = try AlibabaProvider.parseTokenPlan(body).windows
+        XCTAssertEqual(windows.map(\.windowSeconds), [18_000, 86_400, 604_800])
+        XCTAssertEqual(windows.map(\.usedPercent), [12.5, 25, 100])
+        XCTAssertEqual(windows.map(\.resetsAt), [Date(timeIntervalSince1970: 1_800_000_000), nil, nil])
+    }
+
+    func testAlibabaTokenPlanMissingQuotaDoesNotShowZero() {
+        XCTAssertThrowsError(try AlibabaProvider.parseTokenPlan(json(#"{"hasQuotaData":false}"#))) { error in
+            guard case ProviderError.usageUnavailable = error else { return XCTFail("\(error)") }
+        }
+        for reply in ["{}", #"{"hasQuotaData":true,"per1MonthPercentage":false}"#, "invalid"] {
+            XCTAssertThrowsError(try AlibabaProvider.parseTokenPlan(json(reply))) { error in
+                guard case ProviderError.badResponse = error else { return XCTFail("\(error)") }
+            }
+        }
+    }
+
+    func testAlibabaCLIErrorsNeverReadStdoutAsQuota() {
+        let body = json(#"{"per1MonthPercentage":0.5}"#)
+        XCTAssertThrowsError(try AlibabaProvider.parseTokenPlan(body, status: 3)) { error in
+            guard case let ProviderError.signedOut(hint) = error else { return XCTFail("\(error)") }
+            XCTAssertTrue(hint.contains("bl auth login --oauth"))
+        }
+        XCTAssertThrowsError(try AlibabaProvider.parseTokenPlan(body, status: 6)) { error in
+            guard case ProviderError.unavailable = error else { return XCTFail("\(error)") }
+        }
+    }
+
+    func testAlibabaSavedCredentialOverridesCLI() async {
+        let config = ConfigStore(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString),
+                                 credentials: MemoryCredentialStorage(["alibaba": "sk-invalid"]))
+        let provider = ProviderRegistry.make(.alibaba)
+        XCTAssertTrue(provider.isConfigured(config: config))
+        XCTAssertTrue(provider.sourceInfo(config: config)?.summary.contains("Coding Plan") == true)
+        do {
+            _ = try await provider.fetch(config: config)
+            XCTFail("A rejected manual credential must not switch accounts")
+        } catch ProviderError.notConfigured {
+        } catch {
+            XCTFail("\(error)")
+        }
+    }
+
     func testAlibabaCodingPlanWindowsFromTheNestedGateway() throws {
         let inner = #"{"codingPlanInstanceInfos":[{"planName":"Pro","codingPlanQuotaInfo":{"per5HourUsedQuota":120,"per5HourTotalQuota":1200,"per5HourQuotaNextRefreshTime":1800000000000,"perWeekUsedQuota":900,"perWeekTotalQuota":9000,"perBillMonthUsedQuota":9000,"perBillMonthTotalQuota":90000}}]}"#
         let body = try JSONSerialization.data(withJSONObject: ["data": ["successResponse": inner]])

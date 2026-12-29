@@ -2,8 +2,8 @@ import XCTest
 @testable import QuotaCore
 import QuotaModel
 
-/// The z.ai and MiniMax cards against the real services, with the ZCode and
-/// MiniMax Code sign-ins on this Mac. Prints readings, never a token.
+/// Provider cards against the real services, with the sign-ins on this
+/// Mac. Prints readings, never a token.
 /// Skipped unless `QUOTABAR_PROBE_LOCAL=1`; the renewal, which spends
 /// MiniMax Code's refresh token for real, also needs `QUOTABAR_PROBE_RENEW=1`.
 final class LocalSignInProbeTests: XCTestCase {
@@ -30,6 +30,16 @@ final class LocalSignInProbeTests: XCTestCase {
                 + " \(window.detail ?? "") resets \(window.resetsAt.map { "\($0)" } ?? "-")"
                 + (window.note.map { " models: \($0)" } ?? ""))
         }
+    }
+
+    func testAlibabaWithBailianCLI() async throws {
+        let provider = ProviderRegistry.make(.alibaba)
+        let config = config()
+        XCTAssertTrue(provider.isConfigured(config: config))
+        let snapshot = try await provider.fetch(config: config)
+        XCTAssertEqual(snapshot.planName, "Token Plan")
+        XCTAssertFalse(snapshot.windows.isEmpty)
+        show("alibaba", snapshot)
     }
 
     func testZaiWithZCodesSignIn() async throws {

@@ -159,7 +159,79 @@ enum ToolRunner {
     }
 }
 
-// MARK: - 阿里云百炼 Coding Plan
+// MARK: - 阿里云百炼
+
+/// A saved Cookie selects a specific Coding Plan account. Never fall back
+/// to a different account signed in to bl if that Cookie stops working.
+struct AlibabaProvider: QuotaProvider {
+    let id = ProviderID.alibaba
+
+    func isConfigured(config: ConfigStore) -> Bool {
+        config.credential(for: id) != nil || ToolRunner.locate("bl") != nil
+    }
+
+    func sourceInfo(config: ConfigStore) -> ProviderSourceInfo? {
+        if config.credential(for: id) != nil {
+            return ProviderSourceInfo(
+                summary: "Coding Plan · Cookie",
+                consoleURL: URL(string: "https://bailian.console.aliyun.com/cn-beijing/?tab=model#/efm/coding_plan"))
+        }
+        return ProviderSourceInfo(summary: "Token Plan · Bailian CLI (bl)")
+    }
+
+    func fetch(config: ConfigStore) async throws -> UsageSnapshot {
+        if config.credential(for: id) != nil {
+            return try await AlibabaCodingPlanProvider().fetch(config: config)
+        }
+        guard let path = ToolRunner.locate("bl") else { throw ProviderError.notConfigured(hint: id.setupHint) }
+        let result = await Task.detached {
+            ToolRunner.run(path, ["usage", "token-plan", "--output", "json"],
+                           environment: ["BAILIAN_CALLER_TYPE": "script", "BAILIAN_CALLER_NAME": "QuotaBar"])
+        }.value
+        guard let result else { throw ProviderError.network(L10n.t("bl timed out", "bl 超时")) }
+        return try Self.parseTokenPlan(result.output, status: result.status)
+    }
+
+    static func parseTokenPlan(_ data: Data, status: Int32 = 0) throws -> UsageSnapshot {
+        // bl writes errors to stderr. Use its exit code without displaying
+        // the CLI's diagnostics, which may contain account details.
+        if status == 3 {
+            throw ProviderError.signedOut(L10n.t(
+                "Sign in to Bailian with `bl auth login --oauth`.",
+                "请运行 `bl auth login --oauth` 登录百炼。"))
+        }
+        guard status == 0 else {
+            throw ProviderError.unavailable(L10n.t(
+                "Bailian CLI exited with code \(status). Check `bl usage token-plan --output json` in Terminal.",
+                "百炼 CLI 退出码为 \(status)。请在终端运行 `bl usage token-plan --output json` 查看详情。"))
+        }
+        guard let usage = ProviderJSON.object(data) as? [String: Any] else { throw ProviderError.badResponse }
+        if usage["hasQuotaData"] as? Bool == false {
+            throw ProviderError.usageUnavailable(L10n.t(
+                "Bailian reported no Token Plan usage figures. Check the subscription in the console.",
+                "百炼没有返回 Token Plan 用量数据，请在控制台查看订阅。"))
+        }
+
+        // bl returns ratios and optional reset timestamps for each reported
+        // period. Some subscriptions only have a monthly window.
+        let units = ["Hour": 3600, "Day": 86_400, "Week": 604_800, "Month": 2_592_000]
+        var windows: [UsageWindow] = []
+        for (key, value) in usage {
+            guard let parts = TextMatch.first(#"^per([0-9]+)(Hour|Day|Week|Month)Percentage$"#, in: key),
+                  let count = Int(parts[0]), let unit = units[parts[1]], count > 0, count <= Int.max / unit,
+                  let ratio = ProviderJSON.number(value), ratio >= 0 else { continue }
+            let seconds = count * unit
+            windows.append(UsageWindow(
+                title: WindowTitle.forSeconds(seconds),
+                usedPercent: ratio * 100,
+                resetsAt: QwenProvider.date(usage["per\(parts[0])\(parts[1])ResetTime"]),
+                windowSeconds: seconds))
+        }
+        guard !windows.isEmpty else { throw ProviderError.badResponse }
+        windows.sort { ($0.windowSeconds ?? 0) < ($1.windowSeconds ?? 0) }
+        return UsageSnapshot(planName: "Token Plan", windows: windows)
+    }
+}
 
 /// Alibaba Cloud Model Studio (百炼) Coding Plan: 5-hour, weekly and monthly
 /// request quotas from the console's own gateway, signed in by cookie. China
@@ -293,8 +365,8 @@ public struct AlibabaCodingPlanProvider: QuotaProvider {
                instances.isEmpty
             {
                 throw ProviderError.noPlan(L10n.t(
-                    "This Alibaba Cloud account has no Coding Plan. Alibaba Cloud now sells it as Token Plan, which QuotaBar can't read yet.",
-                    "这个阿里云账号没有订阅百炼 Coding Plan。阿里云现在改为售卖 Token Plan，QuotaBar 暂时还读不了 Token Plan 的额度。"))
+                    "This account has no Coding Plan. For Token Plan, clear the Cookie in Settings and run `bl auth login --oauth`.",
+                    "这个账号没有订阅 Coding Plan。要读取 Token Plan，请在设置中清除 Cookie，并运行 `bl auth login --oauth`。"))
             }
             throw ProviderError.badResponse
         }
