@@ -3,7 +3,7 @@
 New features, style changes and fixes in the QuotaBar app, newest first by version and day.
 Server moves, the website, and build or release scripts don't change the app itself and aren't recorded here.
 
-## Unreleased
+## 0.6.12 · 2026-12-31
 
 ### 2026-12-31
 
