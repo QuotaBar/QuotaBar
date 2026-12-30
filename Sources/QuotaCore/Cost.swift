@@ -639,11 +639,19 @@ public enum CostEstimator {
     /// comparison per event and a dictionary write for the recent ones; no
     /// file is read twice. An incremental scan starts two days before the
     /// last one, so it always covers the whole horizon.
-    public static func archiveScan(paths: CostPaths = .default, since cutoff: Date, now: Date = Date()) -> ArchiveScan {
-        var events = scanClaude(root: paths.claudeProjects, cutoff: cutoff)
-        events.append(contentsOf: scanCodex(root: paths.codexSessions, cutoff: cutoff))
-        events.append(contentsOf: scanOpenCode(database: paths.openCodeDatabase, cutoff: cutoff))
-        events.append(contentsOf: scanAntigravity(roots: paths.antigravityConversations, cutoff: cutoff))
+    ///
+    /// `catchingUp` are read from their beginning whatever the cutoff.
+    public static func archiveScan(
+        paths: CostPaths = .default,
+        since cutoff: Date,
+        catchingUp: Set<CostSource> = [],
+        now: Date = Date()) -> ArchiveScan
+    {
+        func start(_ source: CostSource) -> Date { catchingUp.contains(source) ? .distantPast : cutoff }
+        var events = scanClaude(root: paths.claudeProjects, cutoff: start(.claudeCode))
+        events.append(contentsOf: scanCodex(root: paths.codexSessions, cutoff: start(.codexCLI)))
+        events.append(contentsOf: scanOpenCode(database: paths.openCodeDatabase, cutoff: start(.openCode)))
+        events.append(contentsOf: scanAntigravity(roots: paths.antigravityConversations, cutoff: start(.antigravity)))
         var seen = Set<String>()
         var out: ArchiveDays = [:]
         var activity = ActivityMinutes(scannedAt: now)
@@ -662,7 +670,7 @@ public enum CostEstimator {
             if let key = event.dedupeKey {
                 guard seen.insert(key).inserted else { continue }
             }
-            guard event.timestamp >= cutoff else { continue }
+            guard event.timestamp >= start(event.source) else { continue }
             let day = UsageArchive.dayKey(event.timestamp)
             var fresh = ArchiveEntry()
             fresh.usd = cost(of: event)
@@ -1087,7 +1095,7 @@ public enum CostEstimator {
             DispatchQueue.concurrentPerform(iterations: pending.count) { index in
                 let localFormatter = ISO8601DateFormatter()
                 localFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                box.value[index] = parse(pending[index].url, localFormatter)
+                box.value[index] = autoreleasepool { parse(pending[index].url, localFormatter) }
             }
         }
         for (index, item) in pending.enumerated() {
@@ -1177,9 +1185,12 @@ public enum CostEstimator {
             if accepted { handle(line) }
         }
 
-        while true {
+        // `readData` hands back an autoreleased buffer, and so does the JSON
+        // parser: without a pool of its own per chunk, a file's every byte
+        // stays in memory until its worker is done — gigabytes of it.
+        while autoreleasepool(invoking: { () -> Bool in
             let chunk = nextChunk()
-            if chunk.isEmpty { break }
+            if chunk.isEmpty { return false }
             chunk.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
                 guard let base = raw.baseAddress else { return }
                 var cursor = 0
@@ -1218,7 +1229,8 @@ public enum CostEstimator {
                 remainder = Data()
                 skipping = true
             }
-        }
+            return true
+        }) {}
         if !skipping, !remainder.isEmpty {
             emit(remainder)
         }

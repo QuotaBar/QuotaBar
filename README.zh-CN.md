@@ -49,9 +49,19 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.11**（2026-12-28） · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.11**（2026-12-28） · 开发中 **2** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
+<summary><b>2026-12-31</b> · 未发布 · 修复 2</summary>
+
+**修复**
+
+- 修复升级到 0.6.11 后内存迅速涨满、拖慢整台 Mac 的问题：读取本机日志时，读过的内容会一直占着内存。现在边读边释放，日志再大也只占很少内存。
+- 从旧版升级后，只补读 Antigravity 的历史记录，不再把 Claude Code 和 Codex 的全部日志重读一遍。
+
+</details>
+
+<details>
 <summary><b>2026-12-28</b> · 0.6.11 · 修复 3</summary>
 
 **修复**
@@ -68,15 +78,6 @@ Gatekeeper 可以直接打开。
 **新增**
 
 - 本机花费统计新增 Antigravity：从这台 Mac 上 Antigravity 的对话记录里读出每次模型调用的 token，Antigravity 卡片显示今日、昨日和近期的花费与 token，并计入每日趋势、用量统计和项目页。花费按 Gemini 的公开价格估算，不含套餐内已包含的部分；同一对话在新旧安装里各存一份时只算一次。这部分用量只留在本机，不上传。
-
-</details>
-
-<details>
-<summary><b>2026-12-16</b> · 0.6.11 · 修复 1</summary>
-
-**修复**
-
-- 小米 MiMo 控制台已迁到 mimo.mi.com，读取和「浏览器登录…」都改用新地址；旧地址现在会被转走，MiMo 卡片读不到数据。之前保存的旧控制台登录不能继续用，卡片会提示重新登录一次。
 
 </details>
 

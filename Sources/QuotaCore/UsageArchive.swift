@@ -83,19 +83,22 @@ public struct UsageArchive: Codable, Equatable, Sendable {
     /// When the logs were last read, and whether a full read has happened.
     public var lastScan: Date?
     public var fullScanDone = false
-    /// The CLIs the last full read covered (`CostSource` raw values). An
+    /// The CLIs read from their beginning (`CostSource` raw values). An
     /// archive written before this was kept covered the first three; when a
-    /// new CLI is added, the next scan reads everything again so its history
-    /// is not limited to the days after the update.
+    /// new CLI is added, the next scan reads all of that one, so its history
+    /// is not limited to the days after the update. Only that one: the others'
+    /// logs can be tens of gigabytes.
     public var fullScanSources: [String]?
 
     public init() {}
 
     private static let originalSources = ["claudeCode", "codexCLI", "openCode"]
 
-    var coversEverySource: Bool {
+    /// The CLIs whose history has yet to be read.
+    var uncoveredSources: Set<CostSource> {
+        guard fullScanDone else { return Set(CostSource.allCases) }
         let covered = Set(fullScanSources ?? Self.originalSources)
-        return CostSource.allCases.allSatisfy { covered.contains($0.rawValue) }
+        return Set(CostSource.allCases.filter { !covered.contains($0.rawValue) })
     }
 
     // MARK: Keys
@@ -123,7 +126,10 @@ public struct UsageArchive: Codable, Equatable, Sendable {
     /// readings wins: a later scan of the same logs only ever grows a count,
     /// so a smaller one means the logs lost something, and the archive keeps
     /// what it had.
-    public mutating func merge(_ fresh: ArchiveDays, scannedAt: Date, full: Bool) {
+    ///
+    /// `caughtUp` are the CLIs this scan read from their beginning.
+    public mutating func merge(_ fresh: ArchiveDays, scannedAt: Date, full: Bool, caughtUp: Set<CostSource> = []) {
+        let uncovered = uncoveredSources.subtracting(caughtUp)
         for (day, sources) in fresh {
             for (source, models) in sources {
                 for (model, entry) in models {
@@ -138,6 +144,8 @@ public struct UsageArchive: Codable, Equatable, Sendable {
         if full {
             fullScanDone = true
             fullScanSources = CostSource.allCases.map(\.rawValue)
+        } else if fullScanDone {
+            fullScanSources = CostSource.allCases.filter { !uncovered.contains($0) }.map(\.rawValue)
         }
     }
 
@@ -150,7 +158,7 @@ public struct UsageArchive: Codable, Equatable, Sendable {
     /// Where the next scan should start: two days before the last one, so a
     /// session still being written at the last scan is read in full.
     public func incrementalCutoff(calendar: Calendar = .current) -> Date? {
-        guard fullScanDone, coversEverySource, let lastScan else { return nil }
+        guard fullScanDone, let lastScan else { return nil }
         let start = calendar.startOfDay(for: lastScan)
         return calendar.date(byAdding: .day, value: -2, to: start)
     }
@@ -270,10 +278,11 @@ public final class UsageArchiveStore: @unchecked Sendable {
         // the scan goes all the way back for it, whatever this archive has.
         let projectCutoff = projects.current.incrementalCutoff() ?? .distantPast
         let cutoff = min(snapshot.incrementalCutoff() ?? .distantPast, projectCutoff)
-        let scan = CostEstimator.archiveScan(paths: paths, since: cutoff, now: now)
+        let behind = snapshot.uncoveredSources
+        let scan = CostEstimator.archiveScan(paths: paths, since: cutoff, catchingUp: behind, now: now)
         projects.merge(scan.projects, infos: scan.projectRefs, scannedAt: now, full: cutoff == .distantPast)
         lock.lock()
-        archive.merge(scan.days, scannedAt: now, full: cutoff == .distantPast)
+        archive.merge(scan.days, scannedAt: now, full: cutoff == .distantPast, caughtUp: behind)
         activity = scan.activity
         let copy = archive
         lock.unlock()

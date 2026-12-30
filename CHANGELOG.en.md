@@ -3,6 +3,15 @@
 New features, style changes and fixes in the QuotaBar app, newest first by version and day.
 Server moves, the website, and build or release scripts don't change the app itself and aren't recorded here.
 
+## Unreleased
+
+### 2026-12-31
+
+#### Fixed
+
+- Memory no longer fills up within seconds after updating to 0.6.11, slowing the whole Mac: everything read from the local logs stayed in memory while they were scanned. It is now let go as the scan moves on, so logs of any size take little memory.
+- After an update from an older version, only Antigravity's history is read from the beginning, not every Claude Code and Codex log again.
+
 ## 0.6.11 · 2026-12-28
 
 ### 2026-12-28

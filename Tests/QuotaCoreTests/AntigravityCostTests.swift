@@ -194,13 +194,33 @@ final class AntigravityCostTests: XCTestCase {
         XCTAssertEqual(summary.spend(.today).tokens(from: .antigravity, .all), 1_100)
     }
 
-    func testAnArchiveFromBeforeAntigravityReadsEverythingOnce() throws {
-        var archive = try JSONDecoder().decode(UsageArchive.self, from: Data(#"{"version":1,"days":{},"lastScan":0,"fullScanDone":true}"#.utf8))
-        XCTAssertNil(archive.incrementalCutoff(), "a new CLI's history needs one full read")
+    func testAnArchiveFromBeforeAntigravityReadsOnlyAntigravitysHistory() throws {
+        // Both from long before the last scan: Antigravity's is new to the
+        // archive, Codex's was read when it was written.
+        let old = now.addingTimeInterval(-40 * 86_400)
+        try makeConversation(in: app, calls: [Call(at: old, input: 1_000, output: 100, response: "old")])
+        let sessions = root.appendingPathComponent("codex")
+        try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
+        let line = #"{"timestamp":"\#(ISO8601DateFormatter().string(from: old))","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":70,"output_tokens":7}}}}"#
+        try Data((line + "\n").utf8).write(to: sessions.appendingPathComponent("rollout-old.jsonl"))
+        var paths = try XCTUnwrap(self.paths)
+        paths.codexSessions = sessions
 
-        archive.merge([:], scannedAt: now, full: true)
-        XCTAssertNotNil(archive.incrementalCutoff())
-        let again = try JSONDecoder().decode(UsageArchive.self, from: JSONEncoder().encode(archive))
-        XCTAssertNotNil(again.incrementalCutoff())
+        let file = root.appendingPathComponent("archive/usage-archive.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let kept = Data(#"{"version":1,"days":{},"projects":{},"lastScan":\#(now.timeIntervalSince1970),"fullScanDone":true}"#.utf8)
+        try kept.write(to: file)
+        try kept.write(to: file.deletingLastPathComponent().appendingPathComponent("project-archive.json"))
+        let store = UsageArchiveStore(fileURL: file)
+        XCTAssertEqual(store.current.uncoveredSources, [.antigravity])
+        XCTAssertNotNil(store.current.incrementalCutoff(), "the other CLIs go on from the last scan")
+
+        let archive = store.update(paths: paths, now: now)
+        let day = try XCTUnwrap(archive.days[UsageArchive.dayKey(old)])
+        XCTAssertEqual(day["antigravity"]?.values.first?.input, 1_000)
+        XCTAssertNil(day["codexCLI"], "not read again")
+        XCTAssertEqual(archive.uncoveredSources, [])
+        XCTAssertEqual(UsageArchiveStore(fileURL: file).current.uncoveredSources, [], "and once only")
+        XCTAssertEqual(UsageArchive().uncoveredSources, Set(CostSource.allCases))
     }
 }

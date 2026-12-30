@@ -50,9 +50,19 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.11** (2026-12-28) · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.11** (2026-12-28) · **2** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-12-31</b> · Unreleased · 2 fixed</summary>
+
+**Fixed**
+
+- Memory no longer fills up within seconds after updating to 0.6.11, slowing the whole Mac: everything read from the local logs stayed in memory while they were scanned. It is now let go as the scan moves on, so logs of any size take little memory.
+- After an update from an older version, only Antigravity's history is read from the beginning, not every Claude Code and Codex log again.
+
+</details>
+
+<details>
 <summary><b>2026-12-28</b> · 0.6.11 · 3 fixed</summary>
 
 **Fixed**
@@ -69,15 +79,6 @@ Latest release **0.6.11** (2026-12-28) · [full changelog](CHANGELOG.en.md)
 **Added**
 
 - Local spend now includes Antigravity: the tokens of each model call are read from Antigravity's conversation records on this Mac, and the Antigravity card shows spend and tokens for today, yesterday and the recent window, also counted in the daily trend, Usage stats and Projects. Spend is estimated at Gemini's list prices and cannot see what a plan already includes; a conversation kept by both an old and a new install counts once. This usage stays on this Mac and is not uploaded.
-
-</details>
-
-<details>
-<summary><b>2026-12-16</b> · 0.6.11 · 1 fixed</summary>
-
-**Fixed**
-
-- Xiaomi MiMo's console moved to mimo.mi.com, and reading and Sign in in a browser… now use it; the old address redirects there, so the MiMo card could not read anything. A sign-in saved for the old console no longer works, and the card asks for one new sign-in.
 
 </details>
 
