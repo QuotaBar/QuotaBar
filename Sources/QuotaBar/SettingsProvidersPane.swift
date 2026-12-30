@@ -383,7 +383,7 @@ private struct CredentialEditor: View {
                         .fill(Color(hex: "F5A524"))
                         .frame(width: 6, height: 6)
                         .padding(.top, 5)
-                    Text(isManual
+                    Text(isManual && id != .alibaba
                         ? (BrowserLogin.supports(id)
                             ? L10n.t("No sign-in found on this Mac. Sign in below, or paste the credential.",
                                      "本机没有找到登录信息。可在下方用浏览器登录，或粘贴凭据。")
@@ -589,7 +589,9 @@ private struct CredentialEditor: View {
             }
 
             if BrowserLogin.supports(id) {
-                Button(L10n.t("Sign in in a browser…", "浏览器登录…")) { BrowserLogin.present(for: id, store: store) }
+                Button(id == .alibaba
+                    ? L10n.t("Sign in to Coding Plan…", "登录旧版 Coding Plan…")
+                    : L10n.t("Sign in in a browser…", "浏览器登录…")) { BrowserLogin.present(for: id, store: store) }
                     .glassAction(prominent: saved.isEmpty)
             }
 

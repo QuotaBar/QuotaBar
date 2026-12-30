@@ -799,7 +799,7 @@ public enum ProviderRegistry {
         case .antigravity: AntigravityProvider()
         case .geminiApp: GeminiAppProvider()
         case .qwen: QwenProvider()
-        case .alibaba: AlibabaCodingPlanProvider()
+        case .alibaba: AlibabaProvider()
         case .volcengine: VolcengineArkProvider()
         case .zhipu: ZhipuProvider()
         case .copilot: CopilotProvider()

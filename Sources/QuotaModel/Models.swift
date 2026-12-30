@@ -312,7 +312,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     /// live account; Settings says so beside the name.
     public var isExperimental: Bool {
         switch self {
-        case .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .windsurf, .kiro: true
+        case .volcengine, .zhipu, .openrouter, .mimo, .qoder, .windsurf, .kiro: true
         case .claudePlatform, .openai, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory, .nous, .commandCode: true
         default: false
         }
@@ -334,7 +334,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .antigravity: "Antigravity"
         case .geminiApp: L10n.t("Gemini app", "Gemini 应用")
         case .qwen: L10n.t("Qwen", "千问")
-        case .alibaba: L10n.t("Alibaba Coding Plan", "阿里云百炼")
+        case .alibaba: L10n.t("Alibaba Cloud Model Studio", "阿里云百炼")
         case .volcengine: L10n.t("Volcengine Ark", "火山方舟")
         case .zhipu: L10n.t("Zhipu GLM", "智谱 GLM")
         case .copilot: "GitHub Copilot"
@@ -462,7 +462,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .antigravity: URL(string: "https://antigravity.google")
         case .geminiApp: URL(string: "https://gemini.google.com/usage")
         case .qwen: URL(string: "https://home.qwencloud.com/billing/subscription/token-plan-individual")
-        case .alibaba: URL(string: "https://bailian.console.aliyun.com/cn-beijing/?tab=model#/efm/coding_plan")
+        case .alibaba: URL(string: "https://bailian.console.aliyun.com/cn-beijing?tab=plan#/efm/subscription/overview")
         case .volcengine: URL(string: "https://console.volcengine.com/ark/region:ark+cn-beijing/openManagement")
         case .zhipu: URL(string: "https://bigmodel.cn/coding-plan/personal/usage")
         case .copilot: URL(string: "https://github.com/settings/copilot")
@@ -529,8 +529,8 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
                 "API Key（platform.deepseek.com → API Keys）。显示余额，最近用量按余额的减少估算。")
         case .alibaba:
             return L10n.t(
-                "Full Cookie header from bailian.console.aliyun.com (or the international Model Studio console), signed in.",
-                "bailian.console.aliyun.com 登录后的完整 Cookie 头（国际站 Model Studio 控制台也可以）。")
+                "Token Plan uses the Bailian CLI. Run `bl auth login --oauth` and leave the credential empty.\nFor the older Coding Plan, sign in below or paste the full console Cookie. A saved Cookie takes priority.",
+                "Token Plan 使用百炼 CLI。请运行 `bl auth login --oauth` 登录，凭据留空。\n旧版 Coding Plan 可在下方用浏览器登录或粘贴控制台的完整 Cookie。已保存的 Cookie 优先。")
         case .zhipu:
             return L10n.t("API key (bigmodel.cn → API Keys).", "API Key（bigmodel.cn → API Keys）。")
         case .copilot:
@@ -593,6 +593,9 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .antigravity: return L10n.t(
             "Install the Antigravity CLI (`agy`, 1.5.22 or later), run it once and sign in. Without it, the quota is read from the Antigravity app while the app is open. A Gemini CLI sign-in (Code Assist Standard or Enterprise) is read too.",
             "安装 Antigravity CLI（`agy`，1.5.22 或更高版本），运行一次并登录。没装的话，只有打开 Antigravity 应用时才能读到额度。用 Gemini CLI 登录的企业版（Code Assist Standard / Enterprise）也会读取。")
+        case .alibaba: return L10n.t(
+            "For Token Plan, install the Bailian CLI (`npm install -g bailian-cli`) and run `bl auth login --oauth`.",
+            "要读取 Token Plan，请安装百炼 CLI（`npm install -g bailian-cli`），再运行 `bl auth login --oauth`。")
         case .volcengine: return L10n.t(
             "Install arkcli and run `arkcli auth login`.",
             "安装 arkcli 并运行 `arkcli auth login` 登录。")

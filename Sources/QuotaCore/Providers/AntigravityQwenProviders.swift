@@ -277,7 +277,12 @@ public struct QwenProvider: QuotaProvider {
     static func cookieHeader(_ raw: String?, for id: ProviderID) throws -> String {
         guard let raw, let cookie = normalizeCookie(raw) else { throw ProviderError.notConfigured(hint: id.setupHint) }
         guard cookie.contains("=") else {
-            let browser = id == .alibaba || id == .qwen || id == .mimo
+            if id == .alibaba {
+                throw ProviderError.notConfigured(hint: L10n.t(
+                    "An API key cannot read Token Plan usage. Clear it in Settings and run `bl auth login --oauth`.",
+                    "API Key 无法查询 Token Plan 用量。请在设置里清除它，再运行 `bl auth login --oauth`。"))
+            }
+            let browser = id == .qwen || id == .mimo
             throw ProviderError.notConfigured(hint: browser
                 ? L10n.t(
                     "What's saved is an API key, but \(id.displayName) is read through its signed-in console. Choose Sign in in a browser… in Settings, or paste the console's Cookie header.",
