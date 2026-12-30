@@ -312,7 +312,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
     /// live account; Settings says so beside the name.
     public var isExperimental: Bool {
         switch self {
-        case .volcengine, .zhipu, .openrouter, .mimo, .qoder, .windsurf, .kiro: true
+        case .alibaba, .volcengine, .zhipu, .openrouter, .mimo, .qoder, .windsurf, .kiro: true
         case .claudePlatform, .openai, .trae, .siliconflow, .cline, .kilo, .zed, .warp, .jetbrains, .augment, .amp, .factory, .nous, .commandCode: true
         default: false
         }
@@ -334,7 +334,7 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .antigravity: "Antigravity"
         case .geminiApp: L10n.t("Gemini app", "Gemini 应用")
         case .qwen: L10n.t("Qwen", "千问")
-        case .alibaba: L10n.t("Alibaba Cloud Model Studio", "阿里云百炼")
+        case .alibaba: L10n.t("Alibaba Cloud", "阿里云百炼")
         case .volcengine: L10n.t("Volcengine Ark", "火山方舟")
         case .zhipu: L10n.t("Zhipu GLM", "智谱 GLM")
         case .copilot: "GitHub Copilot"
@@ -529,8 +529,8 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
                 "API Key（platform.deepseek.com → API Keys）。显示余额，最近用量按余额的减少估算。")
         case .alibaba:
             return L10n.t(
-                "Token Plan uses the Bailian CLI. Run `bl auth login --oauth` and leave the credential empty.\nFor the older Coding Plan, sign in below or paste the full console Cookie. A saved Cookie takes priority.",
-                "Token Plan 使用百炼 CLI。请运行 `bl auth login --oauth` 登录，凭据留空。\n旧版 Coding Plan 可在下方用浏览器登录或粘贴控制台的完整 Cookie。已保存的 Cookie 优先。")
+                "Personal Token Plan: leave empty; the Bailian CLI's sign-in is used. Coding Plan: the console's full Cookie header.",
+                "个人版 Token Plan：留空，使用百炼 CLI 的登录。Coding Plan：填控制台的完整 Cookie 头。")
         case .zhipu:
             return L10n.t("API key (bigmodel.cn → API Keys).", "API Key（bigmodel.cn → API Keys）。")
         case .copilot:
@@ -594,8 +594,8 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
             "Install the Antigravity CLI (`agy`, 1.5.22 or later), run it once and sign in. Without it, the quota is read from the Antigravity app while the app is open. A Gemini CLI sign-in (Code Assist Standard or Enterprise) is read too.",
             "安装 Antigravity CLI（`agy`，1.5.22 或更高版本），运行一次并登录。没装的话，只有打开 Antigravity 应用时才能读到额度。用 Gemini CLI 登录的企业版（Code Assist Standard / Enterprise）也会读取。")
         case .alibaba: return L10n.t(
-            "For Token Plan, install the Bailian CLI (`npm install -g bailian-cli`) and run `bl auth login --oauth`.",
-            "要读取 Token Plan，请安装百炼 CLI（`npm install -g bailian-cli`），再运行 `bl auth login --oauth`。")
+            "For a personal Token Plan, install the Bailian CLI (`npm install -g bailian-cli`) and run `bl auth login --oauth`; for the international site, add `--console-site international`.",
+            "要读取个人版 Token Plan，请安装百炼 CLI（`npm install -g bailian-cli`），再运行 `bl auth login --oauth`；国际站加上 `--console-site international`。")
         case .volcengine: return L10n.t(
             "Install arkcli and run `arkcli auth login`.",
             "安装 arkcli 并运行 `arkcli auth login` 登录。")

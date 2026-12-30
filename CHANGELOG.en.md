@@ -3,6 +3,14 @@
 New features, style changes and fixes in the QuotaBar app, newest first by version and day.
 Server moves, the website, and build or release scripts don't change the app itself and aren't recorded here.
 
+## Unreleased
+
+### 2026-12-31
+
+#### Added
+
+- The Alibaba Cloud card now reads a personal Token Plan: sign in to the Bailian CLI (`bl auth login --oauth`) and it shows the usage and reset time of each window. A saved Cookie is still used first, for Coding Plan. Thanks to @yourtion for the contribution (#17).
+
 ## 0.6.12 · 2026-12-31
 
 ### 2026-12-31

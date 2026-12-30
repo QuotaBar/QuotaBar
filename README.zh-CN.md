@@ -49,9 +49,18 @@ Gatekeeper 可以直接打开。
 <!-- changelog:start -->
 <!-- 由 Scripts/sync_changelog.py 从 CHANGELOG.md 生成，请勿手改。 -->
 
-最新版本 **0.6.12**（2026-12-31） · [完整更新日志](CHANGELOG.md)
+最新版本 **0.6.12**（2026-12-31） · 开发中 **1** 项改动尚未发布 · [完整更新日志](CHANGELOG.md)
 
 <details open>
+<summary><b>2026-12-31</b> · 未发布 · 新增 1</summary>
+
+**新增**
+
+- 阿里云百炼卡片支持个人版 Token Plan：用百炼 CLI 登录后（`bl auth login --oauth`），自动显示各个周期的用量和重置时间。已保存的 Cookie 仍然优先，用来读取 Coding Plan。感谢 @yourtion 的贡献（[#17](https://github.com/QuotaBar/QuotaBar/issues/17)）。
+
+</details>
+
+<details>
 <summary><b>2026-12-31</b> · 0.6.12 · 修复 2</summary>
 
 **修复**
@@ -69,15 +78,6 @@ Gatekeeper 可以直接打开。
 - Cursor 登录过期后，卡片不再一直显示「暂时无法确认当前订阅」却不更新：现在会说明登录已过期、该怎么续期。Cursor 应用（现名 Grok Build）没有登录或登录已过期时，自动改用浏览器里同一账号的 cursor.com 登录继续读取。
 - grok CLI 升级到 Grok Build 2、改用 Cursor 登录后，Grok 卡片不再每次刷新都读取失败：改为通过 CLI 自己的 `grok usage --json` 读取套餐用量。CLI 没有给出用量时，卡片会说明原因。
 - Google 要求先验证账号、不给 Antigravity 额度时，卡片会直接说明，并提供「验证账号」按钮打开 Google 的验证页面；之前只说没有返回额度，让人去检查登录。
-
-</details>
-
-<details>
-<summary><b>2026-12-19</b> · 0.6.11 · 新增 1</summary>
-
-**新增**
-
-- 本机花费统计新增 Antigravity：从这台 Mac 上 Antigravity 的对话记录里读出每次模型调用的 token，Antigravity 卡片显示今日、昨日和近期的花费与 token，并计入每日趋势、用量统计和项目页。花费按 Gemini 的公开价格估算，不含套餐内已包含的部分；同一对话在新旧安装里各存一份时只算一次。这部分用量只留在本机，不上传。
 
 </details>
 
@@ -107,7 +107,7 @@ Gatekeeper 可以直接打开。
 QuotaBar 用你已有的登录读取每个服务，显示你真正关心的信息：套餐、每个窗口用了多少、什么时候重置、以及估算花费——全部在本机读取和计算。
 
 - **已登录的 CLI 和应用会自动读取**，不用粘贴任何东西：Codex、Claude、Cursor、Grok、Antigravity、OpenCode Go、Kimi Code、z.ai（经 ZCode）、MiniMax（经 MiniMax Code）、Qoder、GitHub Copilot、Windsurf、Kiro、Trae 国内版、Cline、Kilo Code、Zed、JetBrains AI、Augment、Amp、Factory Droid；Gemini 应用读取浏览器里的 Google 登录，需要手动打开。其中少数——Qoder 和 Grok Bot 的登录——用钥匙串里的密钥加密，macOS 会询问一次：点**允许访问钥匙串**并选「始终允许」即可。
-- **阿里云百炼 Token Plan** 使用[百炼 CLI](https://bailian.aliyun.com/cli/install.md)。运行 `bl auth login --oauth` 登录，在设置中将凭据留空。可用 `bl usage token-plan --output json` 验证。已保存的控制台 Cookie 优先，用于读取旧版 Coding Plan。
+- **阿里云百炼 Token Plan**（个人版）使用[百炼 CLI](https://bailian.aliyun.com/cli/install.md)。运行 `bl auth login --oauth` 登录（国际站加上 `--console-site international`），在设置中将凭据留空。可用 `bl usage token-plan --output json` 验证。已保存的控制台 Cookie 优先，用于读取旧版 Coding Plan。
 - **粘贴密钥或 Cookie**：没有本机登录的服务——DeepSeek、OpenRouter、Manus、千问、火山方舟、智谱 GLM、小米 MiMo、硅基流动、Warp、Claude Platform、OpenAI API。按 Key 或 Cookie 读取的服务商可以存多个（比如公司和个人各一个），在卡片上切换。
 
 标注为*实验性*的服务按各家自己的控制台和命令行实现，尚未在真实账号上验证，设置里会标明。

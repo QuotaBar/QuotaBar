@@ -42,8 +42,13 @@ final class MoreProvidersTests: XCTestCase {
             guard case let ProviderError.signedOut(hint) = error else { return XCTFail("\(error)") }
             XCTAssertTrue(hint.contains("bl auth login --oauth"))
         }
-        XCTAssertThrowsError(try AlibabaProvider.parseTokenPlan(body, status: 6)) { error in
+        XCTAssertThrowsError(try AlibabaProvider.parseTokenPlan(body, status: 1)) { error in
             guard case ProviderError.unavailable = error else { return XCTFail("\(error)") }
+        }
+        for status: Int32 in [5, 6] {
+            XCTAssertThrowsError(try AlibabaProvider.parseTokenPlan(body, status: status)) { error in
+                guard case ProviderError.network = error else { return XCTFail("\(error)") }
+            }
         }
     }
 

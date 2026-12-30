@@ -161,6 +161,8 @@ enum ToolRunner {
 
 // MARK: - 阿里云百炼
 
+/// The Bailian CLI reports personal Token Plans only, not a team's.
+///
 /// A saved Cookie selects a specific Coding Plan account. Never fall back
 /// to a different account signed in to bl if that Cookie stops working.
 struct AlibabaProvider: QuotaProvider {
@@ -197,8 +199,12 @@ struct AlibabaProvider: QuotaProvider {
         // the CLI's diagnostics, which may contain account details.
         if status == 3 {
             throw ProviderError.signedOut(L10n.t(
-                "Sign in to Bailian with `bl auth login --oauth`.",
-                "请运行 `bl auth login --oauth` 登录百炼。"))
+                "Sign in to Bailian with `bl auth login --oauth`; for the international site, add `--console-site international`.",
+                "请运行 `bl auth login --oauth` 登录百炼；国际站加上 `--console-site international`。"))
+        }
+        // bl's own codes for a timeout and for no connection.
+        if status == 5 || status == 6 {
+            throw ProviderError.network(L10n.t("bl could not reach Alibaba Cloud", "bl 连不上阿里云"))
         }
         guard status == 0 else {
             throw ProviderError.unavailable(L10n.t(

@@ -966,7 +966,7 @@ enum Snapshot {
                 to: base,
                 name: "settings-profiles-\(suffix)",
                 dark: false)
-            for id in [ProviderID.codex, .cursor, .claude] {
+            for id in [ProviderID.codex, .cursor, .claude, .alibaba] {
                 write(
                     ProviderSettingsRow(store: store, id: id, isExpanded: true, onToggle: {})
                         .frame(width: 620)

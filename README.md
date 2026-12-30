@@ -50,9 +50,18 @@ English and Simplified Chinese and follows the system language unless you pick o
 <!-- changelog:start -->
 <!-- Generated from CHANGELOG.en.md by Scripts/sync_changelog.py. Do not edit by hand. -->
 
-Latest release **0.6.12** (2026-12-31) · [full changelog](CHANGELOG.en.md)
+Latest release **0.6.12** (2026-12-31) · **1** changes in development · [full changelog](CHANGELOG.en.md)
 
 <details open>
+<summary><b>2026-12-31</b> · Unreleased · 1 added</summary>
+
+**Added**
+
+- The Alibaba Cloud card now reads a personal Token Plan: sign in to the Bailian CLI (`bl auth login --oauth`) and it shows the usage and reset time of each window. A saved Cookie is still used first, for Coding Plan. Thanks to @yourtion for the contribution ([#17](https://github.com/QuotaBar/QuotaBar/issues/17)).
+
+</details>
+
+<details>
 <summary><b>2026-12-31</b> · 0.6.12 · 2 fixed</summary>
 
 **Fixed**
@@ -70,15 +79,6 @@ Latest release **0.6.12** (2026-12-31) · [full changelog](CHANGELOG.en.md)
 - When Cursor's sign-in runs out, the card no longer keeps saying the current subscription could not be checked while never updating: it now says the sign-in has run out and how to renew it. When the Cursor app (now Grok Build) has no sign-in or its own has run out, a browser's cursor.com sign-in to the same account is read instead.
 - After the grok CLI updates to Grok Build 2 and signs in through Cursor, the Grok card no longer fails at every refresh: the plan usage is read with the CLI's own `grok usage --json`. When the CLI reports no figure, the card says so.
 - When Google wants the account verified before it gives Antigravity's quota, the card says so and has a Verify account button that opens Google's page. It used to say only that no quota was reported and to check the sign-in.
-
-</details>
-
-<details>
-<summary><b>2026-12-19</b> · 0.6.11 · 1 added</summary>
-
-**Added**
-
-- Local spend now includes Antigravity: the tokens of each model call are read from Antigravity's conversation records on this Mac, and the Antigravity card shows spend and tokens for today, yesterday and the recent window, also counted in the daily trend, Usage stats and Projects. Spend is estimated at Gemini's list prices and cannot see what a plan already includes; a conversation kept by both an old and a new install counts once. This usage stays on this Mac and is not uploaded.
 
 </details>
 
@@ -108,7 +108,7 @@ Latest release **0.6.12** (2026-12-31) · [full changelog](CHANGELOG.en.md)
 QuotaBar reads each service from a sign-in you already have and shows what matters: the plan, how much of each window is used, when it resets, and the estimated spend — all read and worked out on your Mac.
 
 - **Signed-in CLIs and apps are read on their own**, with nothing to paste: Codex, Claude, Cursor, Grok, Antigravity, OpenCode Go, Kimi Code, z.ai (via ZCode), MiniMax (via MiniMax Code), Qoder, GitHub Copilot, Windsurf, Kiro, Trae CN, Cline, Kilo Code, Zed, JetBrains AI, Augment, Amp and Factory Droid. The Gemini app card uses the browser's Google sign-in and is off until you turn it on. A few sign-ins — Qoder's and Grok Bot's — are encrypted with a key macOS asks about once; press **Allow keychain access** and choose Always Allow.
-- **Alibaba Cloud Token Plan** uses the [Bailian CLI](https://bailian.aliyun.com/cli/install.md). Run `bl auth login --oauth`, leave the credential empty in Settings and test with `bl usage token-plan --output json`. A saved console Cookie takes priority and selects the older Coding Plan.
+- **Alibaba Cloud Token Plan** (personal) uses the [Bailian CLI](https://bailian.aliyun.com/cli/install.md). Run `bl auth login --oauth` (add `--console-site international` for the international site), leave the credential empty in Settings and test with `bl usage token-plan --output json`. A saved console Cookie takes priority and selects the older Coding Plan.
 - **Paste a key or cookie** for a service with no local sign-in: DeepSeek, OpenRouter, Manus, Qwen, Volcengine, Zhipu GLM, Xiaomi MiMo, SiliconFlow, Warp, Claude Platform and OpenAI API. A provider read by key or cookie can keep several — a company key and a personal one — and its card switches between them.
 
 Services marked *experimental* are built from the providers' own consoles and CLIs and not yet checked against a live account; Settings labels them.
